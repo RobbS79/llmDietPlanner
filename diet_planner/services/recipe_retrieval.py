@@ -43,7 +43,7 @@ from django.conf import settings
 
 from diet_planner.models import CanonicalIngredient, CuratedRecipe, DietaryGoal
 from diet_planner.models.catalog import Availability
-from diet_planner.services.canonical_lookup import fold_diacritics, resolve_canonical
+from diet_planner.services.canonical_lookup import czech_stems, fold_diacritics, resolve_canonical
 from diet_planner.services.nutrition_lookups import nutrition_table
 from diet_planner.services.priloha import Side, pick_side, side_ingredient, side_meta, side_nutrition
 from diet_planner.services.prompt_facets import (
@@ -286,8 +286,9 @@ class WantedIngredientMatcher:
       2. a resolvable ingredient name ("rýže" -> canonical `rice`, grains) ->
          slug equality, or slug-token superset within the SAME category, so
          basmati-rice counts as rice but rice-vinegar (condiments) never does;
-      3. otherwise a word-boundary text match on ingredient names/canonicals
-         (no substring false positives).
+      3. otherwise a word-stem match on ingredient names/canonicals, so Czech
+         case forms agree ("kuřecí prso" ~ "kuřecí prsa"); whole stems only,
+         no substring false positives.
 
     `hits()` returns the number of DISTINCT concepts a recipe satisfies —
     the ranking weight in `score_recipe`, and the prompt-fit signal for the
@@ -317,9 +318,10 @@ class WantedIngredientMatcher:
                     'canonical', ci.slug, ci.category, frozenset(ci.slug.split('-')),
                 ))
                 continue
-            concepts.append(('text', re.compile(
-                r'\b' + re.escape(tok) + r'\b', re.IGNORECASE,
-            )))
+            # Czech inflects: the reading may say "kuřecí prso" or "kuřecích
+            # prsou" where the recipe says "kuřecí prsa". Match on word stems,
+            # every stem of the token present in one ingredient line.
+            concepts.append(('text', czech_stems(tok)))
         return cls(concepts, slug_category)
 
     def has_concepts(self) -> bool:
@@ -349,7 +351,8 @@ class WantedIngredientMatcher:
                     for s in slugs
                 )
             else:
-                matched = any(concept[1].search(t) for t in texts)
+                stems = concept[1]
+                matched = bool(stems) and any(stems <= czech_stems(t) for t in texts)
             if matched:
                 count += 1
         return count
