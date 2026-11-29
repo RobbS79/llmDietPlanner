@@ -5,7 +5,8 @@ import math
 import re
 from datetime import datetime, timezone, timedelta
 from functools import lru_cache
-from django.http import HttpResponse, Http404
+from django.http import HttpResponse, HttpResponsePermanentRedirect, Http404
+from django.urls import Resolver404, resolve
 from django.shortcuts import redirect
 from django.utils.html import escape
 from django.utils.text import slugify
@@ -290,7 +291,28 @@ def robots_txt_view(request):
 _NOINDEX_SPA_PATHS = ('/nakup', '/hledat')
 
 
+def _slash_route(path: str):
+    """The slash form of `path` when that is a real (non-SPA) route, else None.
+
+    The catch-all matches every URL, so Django's APPEND_SLASH never fires and
+    /recepty got the landing shell (canonical=/) instead of the SSR index."""
+    if path.endswith('/'):
+        return None
+    try:
+        match = resolve(path + '/')
+    except Resolver404:
+        return None
+    return None if match.func is react_app_view else path + '/'
+
+
 def react_app_view(request):
+    target = _slash_route(request.path)
+    if target:
+        query = request.META.get('QUERY_STRING', '')
+        response = HttpResponsePermanentRedirect(target + ('?' + query if query else ''))
+        if request.method not in ('GET', 'HEAD'):
+            response.status_code = 308  # keep the method and body
+        return response
     response = _react_app_response(request)
     # /nakup is a personal shopping list and /hledat duplicates the landing
     # page (it exists so signed-in users can reach search): keep both out of

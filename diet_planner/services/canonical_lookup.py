@@ -207,6 +207,31 @@ def fold_diacritics(text: str) -> str:
     )
 
 
+# Folded Czech case/number endings, longest first. A light stemmer, not a
+# morphology: it only has to make "kuřecí prsa / prso / prsou / prsíčko" agree.
+_CS_ENDINGS = ("atech", "ovych", "ovymi", "ovou", "ych", "ich", "ymi", "imi",
+               "ami", "ach", "ech", "ove", "ova", "ovy", "ovi", "ou", "um",
+               "em", "om", "ho", "mu", "a", "e", "i", "o", "u", "y")
+_CS_DIMINUTIVES = ("ick", "eck")
+_CS_MIN_STEM = 3
+
+
+def czech_stem(word: str) -> str:
+    """Folded stem of one Czech word: "kuřecích" -> "kurec", "prsíčko" -> "prs".
+    Never shortens below three letters, so short words stay themselves."""
+    w = fold_diacritics(word.lower().strip())
+    for suffixes in (_CS_ENDINGS, _CS_DIMINUTIVES):
+        for end in suffixes:
+            if w.endswith(end) and len(w) - len(end) >= _CS_MIN_STEM:
+                w = w[: -len(end)]
+                break
+    return w
+
+
+def czech_stems(text: str) -> frozenset:
+    return frozenset(czech_stem(t) for t in re.findall(r"\w+", text.lower()) if t)
+
+
 @lru_cache(maxsize=1)
 def _normalized_index() -> Dict[str, int]:
     """Map normalized-key -> CanonicalIngredient id, over all names + aliases.
