@@ -87,7 +87,7 @@ export const PublicRecipePage = () => {
       <div className="min-h-screen bg-paper font-body flex items-center justify-center">
         <div className="text-center space-y-4">
           <h2 className="font-display text-2xl font-bold text-ink">Recept nenalezen</h2>
-          <Link to="/recepty" className="text-green font-bold text-sm hover:text-green-mid">Zpět na recepty</Link>
+          <Link to="/recepty/" className="text-green font-bold text-sm hover:text-green-mid">Zpět na recepty</Link>
         </div>
       </div>
     );
@@ -101,7 +101,7 @@ export const PublicRecipePage = () => {
 
       <div className="max-w-4xl mx-auto px-6 py-12 w-full">
         <div className="flex items-center gap-2 text-sm font-semibold text-muted mb-8">
-          <Link to="/recepty" className="inline-flex py-2 text-green hover:text-green-mid transition-colors">Recepty</Link>
+          <Link to="/recepty/" className="inline-flex py-2 text-green hover:text-green-mid transition-colors">Recepty</Link>
           <span>/</span>
           <span className="truncate">{recipe.name}</span>
         </div>
@@ -270,7 +270,7 @@ export const PublicRecipePage = () => {
             <span className="font-display font-extrabold text-lg tracking-tight text-ink lowercase">uvařto<span className="text-paprika">.</span></span>
           </div>
           <div className="flex items-center gap-6">
-            <Link to="/recepty" className="text-xs font-semibold text-muted hover:text-ink transition-colors">Recepty</Link>
+            <Link to="/recepty/" className="text-xs font-semibold text-muted hover:text-ink transition-colors">Recepty</Link>
             <Link to="/pricing" className="text-xs font-semibold text-muted hover:text-ink transition-colors">Ceník</Link>
             <Link to="/privacy" className="text-xs font-semibold text-muted hover:text-ink transition-colors">Zásady ochrany soukromí</Link>
             <Link to="/terms" className="text-xs font-semibold text-muted hover:text-ink transition-colors">Obchodní podmínky</Link>
