@@ -295,6 +295,17 @@ class CreateCheckoutSessionTests(TestCase):
         self.assertEqual(kw['cancel_url'], 'https://app.test/pricing?sub=cancelled')
 
     @patch('billing.services.get_or_create_customer', return_value='cus_1')
+    @patch('billing.services.stripe.checkout.Session.create', return_value={'url': 'https://stripe/x'})
+    def test_card_only_uses_allowed_payment_method_types(self, create, _cust):
+        # Prod 2026-11-29: Stripe rejects `payment_method_types` on Checkout
+        # Sessions ("no longer supported ... use allowed_payment_method_types"),
+        # so every checkout failed. Card-only must use the new parameter.
+        services.create_checkout_session(self.user, 'standard')
+        kw = create.call_args.kwargs
+        self.assertNotIn('payment_method_types', kw)
+        self.assertEqual(kw['allowed_payment_method_types'], ['card'])
+
+    @patch('billing.services.get_or_create_customer', return_value='cus_1')
     @patch('billing.services.stripe.checkout.Session.create', return_value={'url': 'https://stripe/y'})
     def test_promo_checkout_attaches_coupon(self, create, _cust):
         p = _code(percent_off=50, stripe_coupon_id='cpn_1')
