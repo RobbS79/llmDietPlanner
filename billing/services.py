@@ -160,7 +160,9 @@ def create_checkout_session(user: User, tier: str, *, promo: PromoCode | None = 
         # Force card explicitly instead of relying on dashboard-configured
         # dynamic payment methods — a fresh account has none enabled for
         # CZK, which fails with "No valid payment method types".
-        payment_method_types=['card'],
+        # `allowed_payment_method_types`, not `payment_method_types`: Stripe
+        # rejects the old name on Checkout Sessions ("no longer supported").
+        allowed_payment_method_types=['card'],
         line_items=[{'price': price_id, 'quantity': 1}],
         client_reference_id=str(user.id),
         # Stripe substitutes the literal {CHECKOUT_SESSION_ID} placeholder
