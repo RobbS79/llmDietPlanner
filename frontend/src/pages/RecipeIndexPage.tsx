@@ -142,7 +142,7 @@ export const RecipeIndexPage = () => {
             uvařto<span className="text-paprika">.</span>
           </span>
           <div className="flex items-center gap-6">
-            <Link to="/recepty" className="text-xs font-semibold text-muted hover:text-ink transition-colors">Recepty</Link>
+            <Link to="/recepty/" className="text-xs font-semibold text-muted hover:text-ink transition-colors">Recepty</Link>
             <Link to="/pricing" className="text-xs font-semibold text-muted hover:text-ink transition-colors">Ceník</Link>
             <Link to="/privacy" className="text-xs font-semibold text-muted hover:text-ink transition-colors">Zásady ochrany soukromí</Link>
             <Link to="/terms" className="text-xs font-semibold text-muted hover:text-ink transition-colors">Obchodní podmínky</Link>
