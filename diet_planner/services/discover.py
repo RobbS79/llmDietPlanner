@@ -29,6 +29,9 @@ _LABELS_EMPHASES = {'high_protein': 'hodně bílkovin', 'low_carb': 'méně sach
 _LABELS_STYLES = {'quick': 'rychlé', 'light': 'lehčí jídla', 'comfort': 'poctivé jídlo',
                   'meal_prep': 'do krabiček'}
 
+# Typed keywords that are hard restrictions on every path (see discover()).
+_TYPED_RESTRICTIONS = frozenset({'vegetarian', 'vegan', 'gluten_free', 'dairy_free'})
+
 # Accent-folded filler words that carry no dish or ingredient meaning.
 _TEXT_STOPWORDS = {'uvarit', 'chci', 'neco', 'doma', 'mam'}
 
@@ -190,6 +193,14 @@ def discover(q: str, page: int, *, llm_allowed: bool,
     fallback = bool(q) and facets is None
 
     if facets is not None:
+        # The restrictions the user typed hold however the LLM read them: it
+        # sometimes turns "bez masa" into an avoided ingredient "maso", which
+        # no ingredient is named, so fish and meat slipped through (QA
+        # 2026-11-29). low_carb stays the LLM's call: "sacharid" also matches
+        # "hodně sacharidů", and it is a preference, not a restriction.
+        typed = parse_dietary_tags(q) & _TYPED_RESTRICTIONS
+        if not typed <= set(facets.dietary):
+            facets = dataclasses.replace(facets, dietary=set(facets.dietary) | typed)
         relaxed = _restrictions_only(facets)
         allowed = [r for r in mains if _passes_restrictions(r, facets, relaxed)]
         gated = [r for r in allowed if recipe_matches_facets(r, facets)]
