@@ -14,6 +14,7 @@ from django.conf import settings
 
 from diet_planner.models import CuratedRecipe
 from diet_planner.models.catalog import Availability
+from diet_planner.services.canonical_lookup import czech_stem, czech_stems
 from diet_planner.services import prompt_facets
 from diet_planner.services.discover_guard import take_llm_slot
 from diet_planner.services.prompt_facets import PromptFacets, extract_prompt_facets
@@ -138,10 +139,16 @@ def _text_match(q: str, mains: List[CuratedRecipe]) -> List[CuratedRecipe]:
               if len(t) >= 3 and t not in _TEXT_STOPWORDS]
     if not tokens:  # filler only ("chci něco uvařit"): nothing to match on
         return []
+    # Czech inflects ("kuřecí prso" vs the recipe's "kuřecí prsa"): a token is
+    # found by the old 5-letter prefix OR by its stem starting a recipe word.
+    stems = [czech_stem(t) for t in tokens]
     out = []
     for r in mains:
-        hay = _fold(r.name_cs + ' ' + ' '.join(str(i.get('name', '')) for i in r.ingredients or []))
-        if all(t[:5] in hay for t in tokens):
+        text = r.name_cs + ' ' + ' '.join(str(i.get('name', '')) for i in r.ingredients or [])
+        hay = _fold(text)
+        hay_stems = czech_stems(text)
+        if all(t[:5] in hay or any(h.startswith(st) for h in hay_stems)
+               for t, st in zip(tokens, stems)):
             out.append(r)
     return out
 
