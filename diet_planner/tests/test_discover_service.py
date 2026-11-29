@@ -41,6 +41,17 @@ class DiscoverServiceTest(TestCase):
         self.assertEqual(out['recipes'][0].id, self.chicken.id)
         self.assertIn('kuřecí prsa', out['understood'])
 
+    def test_inflected_ingredient_reading_still_matches(self):
+        # QA 2026-11-29: the LLM sometimes reads "kuřecích prsou" as the
+        # singular "kuřecí prso" (or keeps the case form); that matched no
+        # recipe, so the page offered salmon for a chicken-breast search.
+        for reading in ('kuřecí prso', 'kuřecích prsou', 'kuřecí prsíčko'):
+            with self.subTest(reading=reading):
+                out = discover('něco rychlého z kuřecích prsou', 0, llm_allowed=True,
+                               generate=self._gen('{"wanted_ingredients": ["%s"]}' % reading))
+                self.assertTrue(out['exact'])
+                self.assertEqual(out['recipes'][0].id, self.chicken.id)
+
     def test_vegetarian_rule_is_a_hard_gate(self):
         out = discover('bez masa', 0, llm_allowed=True,
                        generate=self._gen('{"dietary": ["vegetarian"]}'))
