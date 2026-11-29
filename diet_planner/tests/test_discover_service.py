@@ -77,6 +77,16 @@ class DiscoverServiceTest(TestCase):
         self.assertTrue(out['fallback'])
         self.assertEqual(out['recipes'][0].id, self.chicken.id)
 
+    def test_text_fallback_matches_czech_case_forms(self):
+        # Prod 2026-11-29: with no LLM read, "kuřecí prso" compared 5-letter
+        # prefixes ("prso" vs "prsa") and offered salmon.
+        for q in ('kuřecí prso', 'kuřecích prsou', 'kureci prsicka'):
+            with self.subTest(q=q):
+                out = discover(q, 0, llm_allowed=False)
+                self.assertTrue(out['fallback'])
+                self.assertTrue(out['exact'])
+                self.assertEqual(out['recipes'][0].id, self.chicken.id)
+
     def test_llm_failure_falls_back(self):
         def boom(system, user):
             raise TimeoutError('slow')
