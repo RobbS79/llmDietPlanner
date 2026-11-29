@@ -130,6 +130,15 @@ class DiscoverViewsTest(TestCase):
         with mock.patch('diet_planner.views_discover.discover', return_value=exact):
             self.assertEqual(self._ttl_for('kuře'), 24 * 60 * 60)
 
+    def test_no_match_reading_expires_quickly(self):
+        # QA 2026-11-29: one unlucky LLM reading ("kuřecí prso") matched nothing,
+        # and that nearest-list answer was cached for a day for everyone.
+        nearest = {'understood': ['kuřecí prso'], 'exact': False, 'fallback': False,
+                   'medical_note': False, 'ranked_ids': [self.a.id], 'recipes': [],
+                   'has_more': False}
+        with mock.patch('diet_planner.views_discover.discover', return_value=nearest):
+            self.assertEqual(self._ttl_for('kuřecí prsa'), 5 * 60)
+
     def test_cached_output_is_ids_not_cards(self):
         fake = mock.MagicMock()
         fake.get.return_value = None

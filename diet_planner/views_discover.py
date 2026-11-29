@@ -21,8 +21,8 @@ from diet_planner.throttles import (
 )
 
 _RESULT_TTL = 60 * 60 * 24
-# A fallback (LLM failed or budget spent) is a worse answer than the next
-# request may get: keep it briefly.
+# A fallback (LLM failed or budget spent) or a reading that matched nothing
+# is a worse answer than the next request may get: keep it briefly.
 _FALLBACK_TTL = 60 * 5
 _PAGE_SIZE = 4
 _MAX_PAGE = 14
@@ -97,7 +97,10 @@ class DiscoverView(APIView):
             cached = {'understood': result['understood'], 'exact': result['exact'],
                       'fallback': result['fallback'], 'medical_note': result['medical_note'],
                       'ids': list(result['ranked_ids'])[:_MAX_CACHED_IDS]}
-            cache.set(key, cached, _FALLBACK_TTL if (q and cached['fallback']) else _RESULT_TTL)
+            # A fallback or a no-match reading is a worse answer than the next
+            # LLM read may give (readings vary run to run): keep it briefly.
+            weak = q and (cached['fallback'] or not cached['exact'])
+            cache.set(key, cached, _FALLBACK_TTL if weak else _RESULT_TTL)
 
         # An empty recipes list with exact=False (nothing meets the restrictions)
         # is a valid answer and passes through as is.
