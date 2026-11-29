@@ -6,20 +6,29 @@ from django.http import HttpResponsePermanentRedirect
 
 class WwwRedirectMiddleware:
     """
-    Send www.<public domain> to the bare public domain so search engines see a
-    single host. 301 for GET/HEAD, 308 otherwise so form posts keep their method.
-    Other hostnames (DO health checks, dev box) pass through untouched.
+    Keep one public host. www.<public domain> and the legacy hosts in
+    LEGACY_SITE_HOSTS (eatalnicek.eu before the 2026-11 move to uvarto.eu)
+    redirect same-path to PUBLIC_SITE_URL: 301 for GET/HEAD, 308 otherwise so
+    form posts keep their method. Machine callbacks that don't follow redirects
+    (REDIRECT_EXEMPT_PATHS) are served on any host. Other hostnames (DO health
+    checks, the squid-app host, the dev box) pass through untouched.
     """
 
     def __init__(self, get_response):
         self.get_response = get_response
-        self.public_host = (urlparse(settings.PUBLIC_SITE_URL).hostname or '').lower()
+        self.target = settings.PUBLIC_SITE_URL.rstrip('/')
+        public_host = (urlparse(settings.PUBLIC_SITE_URL).hostname or '').lower()
+        hosts = {h.strip().lower() for h in getattr(settings, 'LEGACY_SITE_HOSTS', []) if h.strip()}
+        if public_host:
+            hosts.add(f'www.{public_host}')
+        hosts.discard(public_host)
+        self.redirect_hosts = hosts
+        self.exempt_paths = tuple(getattr(settings, 'REDIRECT_EXEMPT_PATHS', ()))
 
     def __call__(self, request):
         host = request.get_host().split(':')[0].lower()
-        if self.public_host and host == f'www.{self.public_host}':
-            response = HttpResponsePermanentRedirect(
-                settings.PUBLIC_SITE_URL.rstrip('/') + request.get_full_path())
+        if host in self.redirect_hosts and not request.path.startswith(self.exempt_paths):
+            response = HttpResponsePermanentRedirect(self.target + request.get_full_path())
             if request.method not in ('GET', 'HEAD'):
                 response.status_code = 308
             return response

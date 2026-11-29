@@ -141,7 +141,17 @@ GOOGLE_CLIENT_SECRET = config('GOOGLE_CLIENT_SECRET', default=None)
 FRONTEND_URL = config('FRONTEND_URL', default='')
 # Public domain for SEO output (canonical, og:url, JSON-LD). FRONTEND_URL can be
 # the DO default hostname, which must never reach search engines.
-PUBLIC_SITE_URL = config('PUBLIC_SITE_URL', default='https://eatalnicek.eu')
+PUBLIC_SITE_URL = config('PUBLIC_SITE_URL', default='https://uvarto.eu')
+# Old public hosts that 301 same-path to PUBLIC_SITE_URL (domain move 2026-11).
+# Keep for years so old links and search rankings carry over.
+LEGACY_SITE_HOSTS = config(
+    'LEGACY_SITE_HOSTS', default='eatalnicek.eu,www.eatalnicek.eu', cast=Csv())
+# Callbacks that don't follow redirects stay reachable on legacy hosts.
+REDIRECT_EXEMPT_PATHS = (
+    '/api/billing/webhook/',   # Stripe
+    '/api/social/slack/',      # Slack interactions
+    '/api/shopify/',           # Shopify webhooks
+)
 
 # --- Analytics / Meta Pixel + CAPI ---
 ANALYTICS_ENABLED = config('ANALYTICS_ENABLED', default=False, cast=bool)
@@ -379,7 +389,7 @@ LLM_HEALTH_SLACK_WEBHOOK_URL = config('LLM_HEALTH_SLACK_WEBHOOK_URL', default=''
 # the publisher reports "no credentials" per channel instead of crashing.
 # Deliberately not FRONTEND_URL: social links must always point at the public
 # site, even from dev.
-SOCIAL_SITE_URL = config('SOCIAL_SITE_URL', default='https://eatalnicek.eu')
+SOCIAL_SITE_URL = config('SOCIAL_SITE_URL', default='https://uvarto.eu')
 SOCIAL_SLACK_CHANNEL = config('SOCIAL_SLACK_CHANNEL', default='')
 # Slack app → Basic Information → Signing Secret; verifies button clicks sent to
 # /api/social/slack/interact/. Unset = the endpoint answers 503.

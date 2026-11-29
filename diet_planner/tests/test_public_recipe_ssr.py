@@ -112,8 +112,8 @@ class PublicRecipeSSRQuantitylessLineTest(TestCase):
 
 _META_TEMPLATE = (
     '<html><head><title>x</title>'
-    '<link rel="canonical" href="https://eatalnicek.eu/" />'
-    '<meta property="og:url" content="https://eatalnicek.eu/" />'
+    '<link rel="canonical" href="https://uvarto.eu/" />'
+    '<meta property="og:url" content="https://uvarto.eu/" />'
     '</head><body><!--ssr-outlet--></body></html>'
 )
 
@@ -141,18 +141,18 @@ class PublicRecipeSSRCanonicalTest(TestCase):
 
     def test_recipe_canonical_is_public_domain(self):
         body = self._body(self.recipe.get_absolute_url())
-        expected = (f'https://eatalnicek.eu/recepty/{self.recipe.pk}/'
+        expected = (f'https://uvarto.eu/recepty/{self.recipe.pk}/'
                     f'{self.recipe.slug}/')
         self.assertIn(f'<link rel="canonical" href="{expected}" />', body)
         self.assertIn(f'<meta property="og:url" content="{expected}" />', body)
         # Recipe rich results need an absolute image URL
-        self.assertIn('"image": "https://eatalnicek.eu/static/food-images/', body)
+        self.assertIn('"image": "https://uvarto.eu/static/food-images/', body)
         self.assertNotIn('ondigitalocean.app', body)
 
     def test_recipe_index_canonical_is_public_domain(self):
         body = self._body('/recepty/')
         self.assertIn(
-            '<link rel="canonical" href="https://eatalnicek.eu/recepty/" />', body)
+            '<link rel="canonical" href="https://uvarto.eu/recepty/" />', body)
         self.assertNotIn('ondigitalocean.app', body)
 
 
@@ -160,5 +160,5 @@ class PublicRecipeSSRCanonicalTest(TestCase):
         with patch('diet_planner.food_images.has_dish_image', return_value=True):
             body = self._body(self.recipe.get_absolute_url())
         self.assertIn(
-            f'"image": "https://eatalnicek.eu/static/food-images/dishes/{self.recipe.slug}.webp"',
+            f'"image": "https://uvarto.eu/static/food-images/dishes/{self.recipe.slug}.webp"',
             body)
