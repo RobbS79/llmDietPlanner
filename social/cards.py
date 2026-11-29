@@ -128,7 +128,7 @@ def _badge(draw, text, x, y, fill, bg, font):
     return int(x + w + 2 * pad_x)
 
 
-def _wordmark(draw, footer: str = 'eatalnicek.eu'):
+def _wordmark(draw, footer: str = 'uvarto.eu'):
     font = _font('display', 40, 700)
     w = draw.textlength(WORDMARK, font=font)
     draw.text((CANVAS[0] - MARGIN - w, CANVAS[1] - MARGIN - 40), WORDMARK,
@@ -188,7 +188,7 @@ def _recipe_card(facts: dict, photo: bytes) -> bytes:
 
 # ------------------------------------------------------------ deals card
 
-DEALS_CTA = 'Recepty, které je využijí → eatalnicek.eu'
+DEALS_CTA = 'Recepty, které je využijí → uvarto.eu'
 
 
 def _deals_card(facts: dict) -> bytes:
@@ -232,7 +232,7 @@ def _deals_card(facts: dict) -> bytes:
 
 # ------------------------------------------------------------ showcase card
 
-SHOWCASE_CTA = 'Jídelníček na míru zdarma → eatalnicek.eu'
+SHOWCASE_CTA = 'Jídelníček na míru zdarma → uvarto.eu'
 SLOT_LABELS = {'breakfast': 'Snídaně', 'lunch': 'Oběd', 'dinner': 'Večeře',
                'small_meal': 'Svačina', 'snack': 'Snack'}
 NUMBERS_COLUMN = 230   # right-hand strip reserved for kcal + deals badge

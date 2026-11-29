@@ -116,7 +116,7 @@ class DealsFactsTests(TestCase):
         self.assertEqual(facts['recipes'][0]['name'], r.name)
         self.assertEqual(facts['recipes'][0]['matched'], 2)
         self.assertEqual(facts['recipes'][0]['url'],
-                         f'https://eatalnicek.eu/recepty/{r.pk}/veprove-s-cibuli/')
+                         f'https://uvarto.eu/recepty/{r.pk}/veprove-s-cibuli/')
         self.assertIn('utm_campaign=auto-deals-2026-W37', facts['link'])
         self.assertIn('utm_source={channel}', facts['link'])
 
@@ -176,8 +176,8 @@ class RecipeFactsTests(TestCase):
         self.assertEqual(facts['kcal'], 420)   # 840 stored / 2 servings
         self.assertEqual(facts['minutes'], 30)
         self.assertEqual(facts['source_name'], 'Apetit')
-        self.assertEqual(facts['image_url'], 'https://eatalnicek.eu/static/food-images/dishes/nova.webp')
-        self.assertEqual(facts['link'], f'https://eatalnicek.eu/recepty/{fresh.pk}/nova/?utm_source={{channel}}&utm_medium=social&utm_campaign=auto-recipe-2026-W37')
+        self.assertEqual(facts['image_url'], 'https://uvarto.eu/static/food-images/dishes/nova.webp')
+        self.assertEqual(facts['link'], f'https://uvarto.eu/recepty/{fresh.pk}/nova/?utm_source={{channel}}&utm_medium=social&utm_campaign=auto-recipe-2026-W37')
 
     def test_recipe_facts_publish_no_kcal_for_an_llm_authored_recipe(self):
         _public_recipe(self.goal, 'Nová', 'nova', [{'name': 'cibule'}], curated_slug='')
@@ -214,7 +214,7 @@ class RecipeFactsTests(TestCase):
         self.assertEqual(facts['recipe_id'], old.pk)
 
     def test_recipe_photo_uses_injected_fetcher_and_wraps_failure(self):
-        facts = {'image_url': 'https://eatalnicek.eu/static/food-images/dishes/x.webp'}
+        facts = {'image_url': 'https://uvarto.eu/static/food-images/dishes/x.webp'}
         self.assertEqual(recipe_photo(facts, fetch=lambda url: b'PNG'), b'PNG')
 
         def boom(url):

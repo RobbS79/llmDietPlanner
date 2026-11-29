@@ -97,6 +97,14 @@ class SendEventTests(TestCase):
 
 
 class EventHelperTests(TestCase):
+    @override_settings(PUBLIC_SITE_URL="https://example.org")
+    @patch("analytics.tasks.send_capi_event_task.delay")
+    def test_event_source_url_is_the_public_site(self, mock_delay):
+        user = User.objects.create_user(username="src1", email="src1@example.com")
+        MarketingAttribution.objects.create(user=user, marketing_consent=True)
+        events.track_paid(user, value=99, currency="CZK")
+        self.assertEqual(mock_delay.call_args.kwargs["event_source_url"], "https://example.org/")
+
     @patch("analytics.tasks.send_capi_event_task.delay")
     def test_track_paid_enqueues_purchase(self, mock_delay):
         user = User.objects.create_user(username="p1", email="p1@example.com")
