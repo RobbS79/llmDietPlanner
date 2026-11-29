@@ -5,6 +5,7 @@ consent + fbp/fbc; if there is no row or consent is false, we do nothing.
 Event ids are derived deterministically so a retry can't double-count.
 """
 import logging
+from django.conf import settings
 
 from analytics.models import MarketingAttribution
 from analytics.tasks import send_capi_event_task
@@ -26,7 +27,7 @@ def _enqueue(user, *, event_name, event_id, custom_data=None):
         email=user.email or "",
         fbp=attr.fbp,
         fbc=attr.fbc,
-        event_source_url="https://eatalnicek.eu/",
+        event_source_url=settings.PUBLIC_SITE_URL.rstrip("/") + "/",
         custom_data=custom_data,
     )
 

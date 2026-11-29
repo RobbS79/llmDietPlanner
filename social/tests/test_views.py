@@ -24,7 +24,7 @@ class CardUrlTests(TestCase):
     def test_url_is_site_plus_signed_path(self):
         post = _post()
         url = card_url(post)
-        self.assertTrue(url.startswith('https://eatalnicek.eu/api/social/card/'))
+        self.assertTrue(url.startswith('https://uvarto.eu/api/social/card/'))
         self.assertTrue(url.endswith(f'/{card_signature(post.pk)}.png'))
         self.assertEqual(len(card_signature(post.pk)), 32)
         self.assertNotEqual(card_signature(post.pk), card_signature(post.pk + 1))

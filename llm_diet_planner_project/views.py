@@ -269,7 +269,7 @@ def security_txt_view(request):
         "Contact: mailto:admin@kentakin.eu\n"
         f"Expires: {expires}\n"
         "Preferred-Languages: cs, en\n"
-        "Canonical: https://eatalnicek.eu/.well-known/security.txt\n"
+        f"Canonical: {settings.PUBLIC_SITE_URL.rstrip('/')}/.well-known/security.txt\n"
     )
     return HttpResponse(body, content_type="text/plain")
 
@@ -282,7 +282,7 @@ def robots_txt_view(request):
         "User-agent: SeznamBot\n"
         "Allow: /\n"
         "\n"
-        "Sitemap: https://eatalnicek.eu/sitemap.xml\n"
+        f"Sitemap: {settings.PUBLIC_SITE_URL.rstrip('/')}/sitemap.xml\n"
     )
     return HttpResponse(body, content_type="text/plain")
 
