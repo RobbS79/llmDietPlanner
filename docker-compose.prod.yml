@@ -31,8 +31,9 @@ services:
       - media_volume:/app/media
     env_file:
       - .env
+    # Localhost only: nginx reaches web over the compose network.
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     environment:
       - DEBUG=${DEBUG:-False}
       - SECRET_KEY=${SECRET_KEY}
