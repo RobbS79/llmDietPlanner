@@ -111,6 +111,20 @@ class DiscoverServiceTest(TestCase):
         self.assertNotIn(self.chicken.id, [r.id for r in out['recipes']])
         self.assertNotIn(self.pork.id, [r.id for r in out['recipes']])
 
+    def test_typed_meatless_rule_holds_when_llm_reads_it_as_an_avoided_ingredient(self):
+        # QA 2026-11-29: the LLM sometimes reads "bez masa" as avoiding the
+        # ingredient "maso" instead of the vegetarian rule. No ingredient is
+        # named "maso", so fish (and meat stock) slipped through. The rule the
+        # user typed must hold however the LLM reads it.
+        salmon = _recipe('losos', 'Losos pečený v alobalu', [('losos', 'salmon'), ('citron', 'lemon')])
+        out = discover('něco bez masa k obědu', 0, llm_allowed=True,
+                       generate=self._gen('{"avoided_ingredients": ["maso"]}'))
+        self.assertFalse(out['fallback'])
+        ids = [r.id for r in out['recipes']]
+        self.assertNotIn(salmon.id, ids)
+        self.assertEqual(ids, [self.lentil.id])
+        self.assertIn('bez masa', out['understood'])
+
     def test_dietary_rule_survives_no_exact_fallback(self):
         # Nothing vegetarian fits 5 minutes: the nearest list may relax the
         # time limit, never the dietary rule.
