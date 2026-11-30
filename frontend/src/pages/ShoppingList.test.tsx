@@ -135,3 +135,26 @@ describe('ShoppingList', () => {
     await waitFor(() => expect(post).toHaveBeenCalledWith('/goals/', expect.objectContaining({ pinned_recipe_ids: [1, 2] })));
   });
 });
+
+describe('ShoppingList: a saved list', () => {
+  beforeEach(() => { localStorage.clear(); clearBasket(); signIn(); });
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it('opens a saved list from its link without touching the basket', async () => {
+    toggleRecipe(99);
+    vi.spyOn(apiMod.api, 'get').mockResolvedValue({ data: { data: {
+      id: 7, recipe_ids: [1, 2], people: 3, at_home: ['rice|g'], query: '', created_at: '2026-11-28T10:00:00+00:00',
+      recipes: [],
+    } } });
+    const compose = vi.spyOn(client, 'composeList').mockResolvedValue({ recipes: [], lines });
+    renderPage('/nakup?seznam=7');
+    expect(await screen.findByRole('heading', { name: 'Nákup na 2 jídla' })).toBeInTheDocument();
+    await waitFor(() => expect(compose).toHaveBeenCalledWith([1, 2], 3));
+    expect(await screen.findByText('Uložený seznam z 28. 11.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '← Nákupní seznamy' })).toHaveAttribute('href', '/seznamy');
+    expect(screen.getByRole('button', { name: 'rýže: mám doma' })).toHaveAttribute('aria-pressed', 'true');
+    // Already saved: no second save, and the basket is left alone.
+    expect(screen.queryByRole('button', { name: 'Uložit si to' })).toBeNull();
+    expect(readBasket().recipeIds).toEqual([99]);
+  });
+});

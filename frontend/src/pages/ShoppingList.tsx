@@ -11,6 +11,7 @@ import { composeList, formatAmount, formatDealDate, type ListLine } from '@/lib/
 import { attachBasketAfterLogin, readBasket, setPeople, toggleAtHome, type AttachResult } from '@/lib/basket';
 import { useBasket } from '@/lib/useBasket';
 import { confirmSession, isAccessTokenValid } from '@/lib/auth';
+import { fetchSavedList, savedOn } from '@/lib/savedLists';
 
 // A successful save clears the basket, so the page then renders what was saved from this snapshot.
 // On 'limit' or 'error' the basket is untouched and stays the source.
@@ -28,6 +29,15 @@ export function ShoppingList() {
   const [saving, setSaving] = useState(false);
   const inFlight = useRef(false);
   const signedIn = isAccessTokenValid() || !!localStorage.getItem('refresh_token');
+  // /nakup?seznam=<id> opens a saved list. It becomes the snapshot, so the basket
+  // is never touched and there is nothing to save again.
+  const savedId = Number(params.get('seznam')) || null;
+  const { data: savedList } = useQuery({
+    queryKey: ['saved-list', savedId], queryFn: () => fetchSavedList(savedId as number), enabled: !!savedId && signedIn,
+  });
+  useEffect(() => {
+    if (savedList) setSnap({ ids: savedList.recipe_ids, people: savedList.people, atHome: savedList.at_home, query: savedList.query });
+  }, [savedList]);
 
   const ids = snap?.ids ?? basket.recipeIds;
   const people = snap?.people ?? basket.people;
@@ -100,13 +110,20 @@ export function ShoppingList() {
     <div className="min-h-screen bg-paper font-body text-ink">
       <PublicHeader />
       <main className="mx-auto max-w-[760px] px-5 pb-16">
-        {/* EN: Back to recipes */}
-        <Link to="/hledat" className="font-semibold text-green underline">← Zpět k receptům</Link>
+        {savedId ? (
+          // EN: ← Shopping lists
+          <Link to="/seznamy" className="font-semibold text-green underline">← Nákupní seznamy</Link>
+        ) : (
+          // EN: Back to recipes
+          <Link to="/hledat" className="font-semibold text-green underline">← Zpět k receptům</Link>
+        )}
         {saved === 'saved' && (
           <div className="mt-4 rounded-2xl border border-kraft bg-white p-4">
             {/* EN: Hi, welcome to Uvařto. Your picked recipes are saved. Want to put a whole week together around them? */}
             <p className="font-display text-2xl font-bold">Ahoj, vítej v Uvařto.</p>
             <p className="mt-1">Tvoje vybrané recepty jsou uložené. Chceš k nim dát dohromady celý týden?</p>
+            {/* EN: You'll find it in Shopping lists. */}
+            <p className="mt-1 text-[15px]">Najdeš ho v <Link to="/seznamy" className="font-semibold text-green underline">Nákupních seznamech</Link>.</p>
             {/* EN: Yes, put a week together for me */}
             <button type="button" onClick={() => setPlan(true)} className="mt-3 rounded-xl bg-green px-4 py-2.5 font-bold text-white">Jo, poskládej mi týden</button>
           </div>
@@ -125,6 +142,8 @@ export function ShoppingList() {
         )}
         {/* EN: Shopping for N meals */}
         <h1 className="mt-3 font-display text-4xl font-bold">Nákup na {ids.length} {dishesWord(ids.length)}</h1>
+        {/* EN: Saved list from 28. 11. */}
+        {savedList && <p className="mt-1 text-muted">Uložený seznam z {savedOn(savedList.created_at)}</p>}
         {/* EN: Nothing here yet. Find some recipes. */}
         {ids.length === 0 ? <p className="mt-4">Zatím tu nic není. <Link to="/hledat" className="text-green underline">Najdi si recepty</Link>.</p> : (
           <>
@@ -143,7 +162,7 @@ export function ShoppingList() {
             <h2 className="mt-5 text-[15px] font-semibold text-muted">Ostatní</h2>{rest.map(row)}
             <div className="mt-6 grid max-w-[460px] gap-2.5">
               {/* EN: Save it */}
-              {saved !== 'saved' && <button type="button" onClick={save} disabled={saving}
+              {saved !== 'saved' && !savedId && <button type="button" onClick={save} disabled={saving}
                 className="rounded-xl bg-green p-3.5 text-[17px] font-bold text-white disabled:opacity-60">Uložit si to</button>}
               {/* EN: Make a whole week out of it */}
               <button type="button" onClick={() => setPlan(true)} className="rounded-xl border border-kraft bg-white p-3 font-semibold">Udělat z toho celý týden</button>
