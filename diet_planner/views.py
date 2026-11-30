@@ -1200,13 +1200,26 @@ class PublicRecipeListView(APIView):
         })
 
 
+def _basket_recipe_id(recipe):
+    """The search-collection id behind a public recipe, so its page can offer
+    "Chci tohle" (the shopping list holds CuratedRecipe ids). None if unpublished."""
+    from diet_planner.models import CuratedRecipe
+    if not recipe.curated_recipe_slug:
+        return None
+    return (CuratedRecipe.objects.filter(slug=recipe.curated_recipe_slug,
+                                         status=CuratedRecipe.Status.PUBLISHED)
+            .values_list('id', flat=True).first())
+
+
 class PublicRecipeDetailView(APIView):
     permission_classes = []
 
     def get(self, request, pk: int) -> Response:
         try:
             recipe = Recipe.objects.select_related('dietary_goal').get(pk=pk, is_public=True)
-            return Response({"status": "success", "data": RecipeSerializer(recipe).data})
+            data = RecipeSerializer(recipe).data
+            data['basket_recipe_id'] = _basket_recipe_id(recipe)
+            return Response({"status": "success", "data": data})
         except Recipe.DoesNotExist:
             return Response({"status": "error", "error": "Recipe not found"}, status=404)
 

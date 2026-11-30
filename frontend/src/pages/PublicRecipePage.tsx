@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowRight, BadgePercent, Clock, Users, ChefHat, Loader2 } from 'lucide-react';
+import { BadgePercent, Clock, Users, ChefHat, Loader2 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { getFoodImageUrl } from '@/lib/food-image';
 import { Card } from '@/components/ui/Card';
@@ -10,10 +10,15 @@ import { RecipeIngredients } from '@/components/recipe/RecipeIngredients';
 import { getRecipeDeals, getShoppingList } from '@/lib/pricing';
 import { normalizeNutrition, nutritionBasisFor, nutritionSourceFor } from '@/lib/nutrition';
 import { czechPlural, PORTION_FORMS } from '@/lib/portions';
+import { BasketTray } from '@/components/discover/BasketTray';
+import { SearchBox } from '@/components/discover/SearchBox';
+import { toggleRecipe } from '@/lib/basket';
+import { useBasket } from '@/lib/useBasket';
+import { trackAddToList } from '@/lib/analytics';
 
 export const PublicRecipePage = () => {
   const { id } = useParams();
-  const navigate = useNavigate();
+  const basket = useBasket();
 
   const { data, isLoading, error } = useQuery({
     queryKey: ['public-recipe', id],
@@ -127,6 +132,17 @@ export const PublicRecipePage = () => {
           {recipe.description && (
             <p className="text-muted text-lg mt-6 max-w-2xl leading-relaxed">{recipe.description}</p>
           )}
+          {recipe.basket_recipe_id && (() => {
+            const picked = basket.recipeIds.includes(recipe.basket_recipe_id);
+            return (
+              <button type="button"
+                onClick={() => { if (!picked) trackAddToList(recipe.basket_recipe_id); toggleRecipe(recipe.basket_recipe_id); }}
+                className="mt-6 rounded-xl bg-green px-6 py-3.5 text-[17px] font-bold text-white hover:bg-green-mid">
+                {/* EN: In the list ✓ / I want this */}
+                {picked ? 'V seznamu ✓' : 'Chci tohle'}
+              </button>
+            );
+          })()}
           {recipe.source_name && recipe.source_url && (
             <p className="text-muted text-sm mt-4">
               Podle receptu z{' '}
@@ -251,16 +267,13 @@ export const PublicRecipePage = () => {
           </div>
         </div>
 
-        <div className="mt-20 bg-green-soft border border-line rounded-3xl p-8 sm:p-16 text-center">
-          {/* EN: Want more recipes like this, with a shopping list? / Say how many lunches and dinners you want and Uvařto picks the recipes; for each you'll see what is on sale this week. */}
-          <h2 className="font-display text-2xl sm:text-4xl font-extrabold text-ink tracking-tight mb-4">Chcete víc takových receptů s nákupním seznamem?</h2>
-          <p className="text-muted text-lg mb-8 max-w-md mx-auto">
-            Řeknete, kolik obědů a večeří chcete, a Uvařto vybere recepty — u každého uvidíte, co je tento týden ve slevě.
-          </p>
-          <button onClick={() => navigate('/login')} className="bg-green hover:bg-green-mid text-white px-10 py-4 rounded-2xl font-body font-bold text-sm transition-all active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green/50 focus-visible:ring-offset-2 inline-flex items-center gap-3">
-            Vytvořte si jídelníček zdarma <ArrowRight size={18} />
-          </button>
-          <p className="text-muted text-xs font-semibold mt-6">2 jídelníčky zdarma. Bez kreditní karty.</p>
+        <BasketTray />
+
+        <div className="mt-20 bg-green-soft border border-line rounded-3xl p-8 sm:p-12">
+          {/* EN: What else to cook? / Type what you feel like or what you have at home. */}
+          <h2 className="font-display text-2xl sm:text-4xl font-extrabold text-ink tracking-tight mb-3">Co dalšího uvařit?</h2>
+          <p className="text-muted text-lg mb-6 max-w-md">Napiš, na co máš chuť nebo co máš doma.</p>
+          <SearchBox />
         </div>
       </div>
 
