@@ -15,12 +15,8 @@ import {
 // Only limits the product enforces: plans (2 free for life; 7 / 30 a month paid)
 // and saved shopping lists (3 a month free; unlimited paid). Deals are free on
 // every tier and are never prices or savings. Copy: informal "ty".
-const COMMON = [
-  // EN: What's on sale right now / Nutrition values
-  { text: 'Co je zrovna v akci', included: true },
-  { text: 'Nutriční hodnoty', included: true },
-];
-
+// Each paid tier includes the one below (`includes`) and lists only what it
+// adds, so it is clear what the money buys.
 const PLANS = [
   {
     name: 'Zdarma',
@@ -30,11 +26,13 @@ const PLANS = [
     // EN: Find recipes
     cta: 'Najít recepty',
     highlighted: false,
+    includes: null,
     features: [
-      // EN: 2 free plans / 3 saved shopping lists a month
+      // EN: 2 free plans / 3 saved shopping lists a month / What's on sale right now / Nutrition values
       { text: '2 plány zdarma', included: true },
       { text: '3 uložené nákupní seznamy měsíčně', included: true },
-      ...COMMON,
+      { text: 'Co je zrovna v akci', included: true },
+      { text: 'Nutriční hodnoty', included: true },
     ],
   },
   {
@@ -45,11 +43,12 @@ const PLANS = [
     description: 'Plán na každý týden',
     cta: 'Vybrat Standard',
     highlighted: true,
+    // EN: Everything in Free, plus:
+    includes: 'Vše z tarifu Zdarma, navíc:',
     features: [
       // EN: 7 plans a month / Unlimited shopping lists
       { text: '7 plánů měsíčně', included: true },
       { text: 'Nákupní seznamy bez omezení', included: true },
-      ...COMMON,
     ],
   },
   {
@@ -60,11 +59,11 @@ const PLANS = [
     description: 'Když plánuješ často',
     cta: 'Vybrat Premium',
     highlighted: false,
+    // EN: Everything in Standard, plus:
+    includes: 'Vše ze Standardu, navíc:',
     features: [
-      // EN: 30 plans a month / Unlimited shopping lists
-      { text: '30 plánů měsíčně', included: true },
-      { text: 'Nákupní seznamy bez omezení', included: true },
-      ...COMMON,
+      // EN: 30 plans a month instead of 7
+      { text: '30 plánů měsíčně místo 7', included: true },
     ],
   },
 ];
@@ -329,6 +328,9 @@ export const Pricing = () => {
                   <ArrowRight size={16} />
                 </button>
 
+                {plan.includes && (
+                  <p className="text-sm font-semibold text-ink mb-4">{plan.includes}</p>
+                )}
                 <ul className="space-y-4 flex-1">
                   {plan.features.map((f) => (
                     <li key={f.text} className="flex items-center gap-3 text-sm">
