@@ -22,6 +22,7 @@ urlpatterns = [
     path('recipes/public/<int:pk>/', views.PublicRecipeDetailView.as_view(), name='public-recipe-detail'),
     # Uvařto first-visit endpoints (spec 2026-11-03)
     path('discover/', views_discover.DiscoverView.as_view(), name='discover'),
+    path('discover/popular/', views_discover.PopularRecipesView.as_view(), name='discover-popular'),
     path('discover/recipe/<int:pk>/', views_discover.DiscoverRecipeView.as_view(), name='discover-recipe'),
     path('deals/this-week/', views_discover.DealsThisWeekView.as_view(), name='deals-this-week'),
     path('shopping-list/compose/', views_discover.ShoppingListComposeView.as_view(), name='shopping-list-compose'),

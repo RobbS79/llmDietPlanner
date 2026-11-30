@@ -115,6 +115,29 @@ class DiscoverView(APIView):
         })
 
 
+_POPULAR_COUNT = 6
+_POPULAR_TTL = 60 * 60
+
+
+class PopularRecipesView(APIView):
+    """Popular mains for the signed-in home before the user has searched
+    (owner choice 2026-11-30). The no-LLM popularity ranking: no AI cost, no
+    robot challenge, not counted against the search quota. Ids cached an hour;
+    cards (with this week's deals) built per request."""
+    authentication_classes = []
+    permission_classes = []
+    throttle_classes = [DiscoverSheetThrottle]
+
+    def get(self, request):
+        ids = cache.get('discover:popular')
+        if ids is None:
+            ids = list(discover('', 0, llm_allowed=False, page_size=_POPULAR_COUNT)['ranked_ids'])[:_POPULAR_COUNT]
+            cache.set('discover:popular', ids, _POPULAR_TTL)
+        index, slugs = active_deal_index(), {}
+        return _ok({'recipes': [recipe_card(r, deal_index=index, slug_cache=slugs)
+                                for r in _published_in_order(ids)]})
+
+
 class DiscoverRecipeView(APIView):
     authentication_classes = []
     permission_classes = []
