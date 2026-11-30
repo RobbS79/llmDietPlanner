@@ -20,6 +20,7 @@ import { HowToPrompt } from '@/pages/HowToPrompt';
 import { RecipeIndexPage } from '@/pages/RecipeIndexPage';
 import { PublicRecipePage } from '@/pages/PublicRecipePage';
 import { ShoppingList } from '@/pages/ShoppingList';
+import { SavedLists } from '@/pages/SavedLists';
 import { Onboarding } from '@/pages/Onboarding';
 import { Settings } from '@/pages/Settings';
 import { ToastProvider } from '@/components/ui/Toast';
@@ -92,6 +93,7 @@ export default function App() {
           <Route path="/recepty" element={<RecipeIndexPage />} />
           <Route path="/recepty/:id/:slug" element={<PublicRecipePage />} />
           <Route path="/nakup" element={<ShoppingList />} />
+          <Route path="/seznamy" element={<ProtectedRoute><SavedLists /></ProtectedRoute>} />
           <Route path="/hledat" element={<Landing />} />
           <Route path="/" element={<HomeRoute />} />
           <Route path="/onboarding" element={<ProtectedRoute><Onboarding /></ProtectedRoute>} />
