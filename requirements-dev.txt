@@ -6,3 +6,6 @@
 #   python -m pytest diet_planner billing analytics login_app
 pytest
 pytest-django
+# Dish-photo pipeline (manage.py dish_images) — Nano Banana Pro needs the new
+# SDK. Dev-box tool only; imported lazily so prod never needs it.
+google-genai>=3.6
