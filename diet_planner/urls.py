@@ -26,6 +26,7 @@ urlpatterns = [
     path('deals/this-week/', views_discover.DealsThisWeekView.as_view(), name='deals-this-week'),
     path('shopping-list/compose/', views_discover.ShoppingListComposeView.as_view(), name='shopping-list-compose'),
     path('shopping-lists/', views_discover.SavedShoppingListView.as_view(), name='shopping-lists'),
+    path('shopping-lists/<int:pk>/', views_discover.SavedShoppingListDetailView.as_view(), name='shopping-list-detail'),
     # Authenticated recipe endpoints
     path('recipes/research/<int:job_id>/', views.RecipeResearchJobView.as_view(), name='recipe-research-job'),
     path('recipes/<str:meal_identifier>/replace/', views.RecipeReplaceView.as_view(), name='recipe-replace'),

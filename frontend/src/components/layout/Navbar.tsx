@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Sparkles, Crown, LogOut, Menu, X, Settings as SettingsIcon, ChevronDown } from 'lucide-react';
+import { LayoutDashboard, Sparkles, Crown, ShoppingBasket, LogOut, Menu, X, Settings as SettingsIcon, ChevronDown } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { clearAuthTokens } from '@/lib/auth';
@@ -8,6 +8,8 @@ import { clearAuthTokens } from '@/lib/auth';
 const navLinks = [
   { path: '/', label: 'Moje plány', icon: LayoutDashboard },
   { path: '/create', label: 'Nový plán', icon: Sparkles },
+  // EN: Shopping lists
+  { path: '/seznamy', label: 'Nákupní seznamy', icon: ShoppingBasket },
   { path: '/pricing', label: 'Ceník', icon: Crown },
 ];
 
