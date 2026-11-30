@@ -44,3 +44,9 @@ export async function tryRefreshToken(): Promise<boolean> {
 export async function confirmSession(): Promise<boolean> {
   return isAccessTokenValid() || tryRefreshToken();
 }
+
+/** Has a session on this device (a live access token, or a refresh token that can renew one).
+ *  The same test the home route uses to choose between the public and the signed-in view. */
+export function hasSession(): boolean {
+  try { return isAccessTokenValid() || !!localStorage.getItem('refresh_token'); } catch { return false; }
+}

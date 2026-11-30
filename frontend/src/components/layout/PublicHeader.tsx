@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
+import { useSignedIn } from '@/lib/useSignedIn';
+import { Navbar } from './Navbar';
 
 const NAV_LINKS = [
   { to: '/recepty/', label: 'Recepty' },
@@ -18,7 +20,11 @@ const linkClass =
  */
 export const PublicHeader = () => {
   const [open, setOpen] = useState(false);
+  const signedIn = useSignedIn();
   const close = () => setOpen(false);
+
+  // Signed in: the same app menu as everywhere else, never "Přihlásit se" (log in).
+  if (signedIn) return <Navbar />;
 
   return (
     <header className="relative z-50">
