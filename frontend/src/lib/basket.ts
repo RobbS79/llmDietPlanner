@@ -38,6 +38,14 @@ export function toggleRecipe(id: number): Basket {
   return write({ ...b, recipeIds });
 }
 
+/** Add several dishes (a plan's) without removing picks; each once, newest kept under the cap. */
+export function addRecipes(ids: number[]): Basket {
+  const b = readBasket();
+  const recipeIds = [...b.recipeIds, ...ids.filter((id) => !b.recipeIds.includes(id))]
+    .filter((id, i, all) => all.indexOf(id) === i).slice(-MAX_RECIPES);
+  return write({ ...b, recipeIds });
+}
+
 export const setPeople = (n: number) => write({ ...readBasket(), people: Math.min(6, Math.max(1, Math.round(n))) });
 export const setQuery = (query: string) => write({ ...readBasket(), query: query.slice(0, 300) });
 

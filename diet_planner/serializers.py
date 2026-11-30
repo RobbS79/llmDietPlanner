@@ -146,16 +146,30 @@ class DietaryPlanSerializer(serializers.ModelSerializer):
 
 class DietaryGoalDetailSerializer(serializers.ModelSerializer):
     """Detailed serializer with nested dietary plan."""
+
+    def get_basket_recipe_ids(self, goal):
+        """Search-collection ids of this plan's dishes, in plan order and once each,
+        so the plan page can fill the shopping list (site journey audit 2026-11-30).
+        One Recipe row per slot (meal_identifier is unique), so this is the current plan."""
+        from diet_planner.models import CuratedRecipe
+        slugs = list(Recipe.objects.filter(dietary_goal=goal).exclude(curated_recipe_slug='')
+                     .order_by('meal_identifier').values_list('curated_recipe_slug', flat=True))
+        by_slug = dict(CuratedRecipe.objects.filter(slug__in=set(slugs), status=CuratedRecipe.Status.PUBLISHED)
+                       .values_list('slug', 'id'))
+        return list(dict.fromkeys(by_slug[s] for s in slugs if s in by_slug))
+
     dietary_plan = DietaryPlanSerializer(read_only=True, allow_null=True, required=False)
     user = serializers.ReadOnlyField(source='user.username')
     counts = serializers.ReadOnlyField(source='pool_counts')
     is_pool = serializers.BooleanField(read_only=True)
+    basket_recipe_ids = serializers.SerializerMethodField()
 
     class Meta:
         model = DietaryGoal
         fields = [
             'id',
             'user',
+            'basket_recipe_ids',
             'prompt',
             'dietary_restrictions',
             'status',
