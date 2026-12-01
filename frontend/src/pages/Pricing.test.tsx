@@ -15,15 +15,23 @@ describe('Pricing', () => {
     expect(within(card('Zdarma')).getByText('3 uložené nákupní seznamy měsíčně')).toBeInTheDocument();
     expect(within(card('Standard')).getByText('7 plánů měsíčně')).toBeInTheDocument();
     expect(within(card('Standard')).getByText('Nákupní seznamy bez omezení')).toBeInTheDocument();
-    expect(within(card('Premium')).getByText('30 plánů měsíčně')).toBeInTheDocument();
-    expect(within(card('Premium')).getByText('Nákupní seznamy bez omezení')).toBeInTheDocument();
+    expect(within(card('Premium')).getByText('30 plánů měsíčně místo 7')).toBeInTheDocument();
     expect(screen.queryByText(/úprav/)).toBeNull();
   });
 
-  it('shows deals as free on every tier, never as a paid extra or a price', () => {
+  it('paid tiers say they include the tier below and list only what they add', () => {
     mount();
-    for (const name of ['Zdarma', 'Standard', 'Premium']) {
-      expect(within(card(name)).getByText('Co je zrovna v akci')).toBeInTheDocument();
+    expect(within(card('Standard')).getByText('Vše z tarifu Zdarma, navíc:')).toBeInTheDocument();
+    expect(within(card('Premium')).getByText('Vše ze Standardu, navíc:')).toBeInTheDocument();
+    expect(within(card('Premium')).queryByText('Nákupní seznamy bez omezení')).toBeNull();
+    expect(within(card('Standard')).queryByText('Nutriční hodnoty')).toBeNull();
+  });
+
+  it('shows deals as free, never as a paid extra or a price', () => {
+    mount();
+    expect(within(card('Zdarma')).getByText('Co je zrovna v akci')).toBeInTheDocument();
+    for (const name of ['Standard', 'Premium']) {
+      expect(within(card(name)).queryByText('Co je zrovna v akci')).toBeNull();
     }
     expect(screen.queryByText(/Akční ceny/)).toBeNull();
     expect(screen.queryByText(/ušetř|šetřit|úspor/i)).toBeNull();

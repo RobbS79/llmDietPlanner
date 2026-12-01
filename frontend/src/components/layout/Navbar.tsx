@@ -1,13 +1,21 @@
 import { useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Sparkles, Crown, LogOut, Menu, X, Settings as SettingsIcon, ChevronDown } from 'lucide-react';
+import { LayoutDashboard, Search, BookOpen, Crown, ShoppingBasket, LogOut, Menu, X, Settings as SettingsIcon, ChevronDown } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '@/lib/api';
 import { clearAuthTokens } from '@/lib/auth';
 
+// One menu for signed-in users on every page, app and public alike (site journey audit 2026-11-30).
 const navLinks = [
-  { path: '/', label: 'Moje plány', icon: LayoutDashboard },
-  { path: '/create', label: 'Nový plán', icon: Sparkles },
+  // EN: What to cook (search, the main job)
+  { path: '/', label: 'Co uvařit', icon: Search },
+  // EN: Recipes (the public catalogue)
+  { path: '/recepty/', label: 'Recepty', icon: BookOpen },
+  // EN: My plans
+  { path: '/plany', label: 'Moje plány', icon: LayoutDashboard },
+  // EN: Shopping lists
+  { path: '/seznamy', label: 'Nákupní seznamy', icon: ShoppingBasket },
+  // EN: Pricing
   { path: '/pricing', label: 'Ceník', icon: Crown },
 ];
 
@@ -16,7 +24,10 @@ export const Navbar = () => {
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
-  const isActive = (path: string) => location.pathname === path;
+  const isActive = (path: string) =>
+    path === '/' ? location.pathname === '/' || location.pathname === '/hledat'
+      : path === '/plany' ? location.pathname === '/plany' || location.pathname.startsWith('/plan/') || location.pathname === '/create'
+        : location.pathname.startsWith(path.replace(/\/$/, ''));
 
   const { data: profile } = useQuery({
     queryKey: ['profile'],

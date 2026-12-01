@@ -1,6 +1,6 @@
 import { Component, useEffect, type ReactNode } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ProtectedRoute } from '@/components/auth/ProtectedRoute';
 import { Dashboard } from '@/pages/Dashboard';
 import { CreatePlan } from '@/pages/CreatePlan';
@@ -20,12 +20,11 @@ import { HowToPrompt } from '@/pages/HowToPrompt';
 import { RecipeIndexPage } from '@/pages/RecipeIndexPage';
 import { PublicRecipePage } from '@/pages/PublicRecipePage';
 import { ShoppingList } from '@/pages/ShoppingList';
+import { SavedLists } from '@/pages/SavedLists';
 import { Onboarding } from '@/pages/Onboarding';
 import { Settings } from '@/pages/Settings';
 import { ToastProvider } from '@/components/ui/Toast';
-import { LoadingScreen } from '@/components/ui/LoadingScreen';
 import { ConsentBanner } from '@/components/ConsentBanner';
-import { api } from '@/lib/api';
 import { isAccessTokenValid } from '@/lib/auth';
 import { loadPixel } from '@/lib/analytics';
 import { AlertCircle } from 'lucide-react';
@@ -52,20 +51,11 @@ const queryClient = new QueryClient();
 export function HomeRoute() {
   const { search } = useLocation();
   if (!isAccessTokenValid() && !localStorage.getItem('refresh_token')) return <Landing />;
-  // Signed-in users keep the Dashboard at /; a search link takes them to /hledat.
+  // A search link takes signed-in users to /hledat, keeping the query.
   if (new URLSearchParams(search).get('q')) return <Navigate to={`/hledat${search}`} replace />;
-  return <AuthenticatedHome />;
-}
-
-// No forced /onboarding redirect any more (spec 2026-11-03); the route stays reachable.
-function AuthenticatedHome() {
-  const { isLoading } = useQuery({
-    queryKey: ['profile'],
-    queryFn: () => api.get('/auth/profile/').then(res => res.data.data),
-  });
-
-  if (isLoading) return <LoadingScreen message="Nacitani..." />;
-  return <Dashboard />;
+  // Signed-in home = the search (the main job) plus "Tvoje"; plans live at /plany
+  // (site journey audit 2026-11-30). No forced /onboarding redirect (spec 2026-11-03).
+  return <Landing />;
 }
 
 export default function App() {
@@ -92,8 +82,10 @@ export default function App() {
           <Route path="/recepty" element={<RecipeIndexPage />} />
           <Route path="/recepty/:id/:slug" element={<PublicRecipePage />} />
           <Route path="/nakup" element={<ShoppingList />} />
+          <Route path="/seznamy" element={<ProtectedRoute><SavedLists /></ProtectedRoute>} />
           <Route path="/hledat" element={<Landing />} />
           <Route path="/" element={<HomeRoute />} />
+          <Route path="/plany" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
           <Route path="/onboarding" element={<ProtectedRoute><Onboarding /></ProtectedRoute>} />
           <Route path="/create" element={<ProtectedRoute><CreatePlan /></ProtectedRoute>} />
           <Route path="/nastaveni" element={<ProtectedRoute><Settings /></ProtectedRoute>} />

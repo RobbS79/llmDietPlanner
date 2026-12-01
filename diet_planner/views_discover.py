@@ -10,7 +10,7 @@ from billing.entitlements import saved_list_allowance
 from diet_planner.client_ip import client_ip
 from diet_planner.models import CuratedRecipe, SavedShoppingList
 from diet_planner.services.discover import discover
-from diet_planner.services.discover_cards import recipe_card, recipe_sheet
+from diet_planner.services.discover_cards import image_url, recipe_card, recipe_sheet
 from diet_planner.services.discover_guard import (
     challenge_needed, result_key, verify_challenge,
 )
@@ -115,6 +115,29 @@ class DiscoverView(APIView):
         })
 
 
+_POPULAR_COUNT = 6
+_POPULAR_TTL = 60 * 60
+
+
+class PopularRecipesView(APIView):
+    """Popular mains for the signed-in home before the user has searched
+    (owner choice 2026-11-30). The no-LLM popularity ranking: no AI cost, no
+    robot challenge, not counted against the search quota. Ids cached an hour;
+    cards (with this week's deals) built per request."""
+    authentication_classes = []
+    permission_classes = []
+    throttle_classes = [DiscoverSheetThrottle]
+
+    def get(self, request):
+        ids = cache.get('discover:popular')
+        if ids is None:
+            ids = list(discover('', 0, llm_allowed=False, page_size=_POPULAR_COUNT)['ranked_ids'])[:_POPULAR_COUNT]
+            cache.set('discover:popular', ids, _POPULAR_TTL)
+        index, slugs = active_deal_index(), {}
+        return _ok({'recipes': [recipe_card(r, deal_index=index, slug_cache=slugs)
+                                for r in _published_in_order(ids)]})
+
+
 class DiscoverRecipeView(APIView):
     authentication_classes = []
     permission_classes = []
@@ -151,14 +174,25 @@ class ShoppingListComposeView(APIView):
                     'lines': lines})
 
 
+def _saved_list_payload(saved, by_id):
+    """A saved list as the pages read it: the recipes still published, in saved order."""
+    recipes = [by_id[i] for i in (saved.recipe_ids or []) if i in by_id]
+    return {'id': saved.id, 'recipe_ids': [r.id for r in recipes], 'people': saved.people,
+            'at_home': saved.at_home, 'query': saved.query,
+            'created_at': saved.created_at.isoformat(),
+            'recipes': [{'id': r.id, 'name': r.name_cs, 'image_url': image_url(r)} for r in recipes]}
+
+
 class SavedShoppingListView(APIView):
     permission_classes = [IsAuthenticated]
 
     def get(self, request):
-        lists = SavedShoppingList.objects.filter(user=request.user)[:20]
-        return _ok({'lists': [{'id': l.id, 'recipe_ids': l.recipe_ids, 'people': l.people,
-                               'at_home': l.at_home, 'query': l.query,
-                               'created_at': l.created_at.isoformat()} for l in lists],
+        lists = list(SavedShoppingList.objects.filter(user=request.user)[:20])
+        # One query for every recipe on the page; unpublished ones drop out.
+        all_ids = {i for l in lists for i in (l.recipe_ids or []) if isinstance(i, int)}
+        by_id = {r.id: r for r in CuratedRecipe.objects.filter(
+            id__in=all_ids, status=CuratedRecipe.Status.PUBLISHED)}
+        return _ok({'lists': [_saved_list_payload(l, by_id) for l in lists],
                     'allowance': saved_list_allowance(request.user)})
 
     def post(self, request):
@@ -177,3 +211,17 @@ class SavedShoppingListView(APIView):
             at_home=[str(k)[:120] for k in (at_home if isinstance(at_home, list) else [])][:200],
             query=str(request.data.get('query', '') or '')[:300])
         return _ok({'id': saved.id}, status.HTTP_201_CREATED)
+
+
+class SavedShoppingListDetailView(APIView):
+    """One saved list, so it has its own link (/nakup?seznam=<id>)."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, pk):
+        saved = SavedShoppingList.objects.filter(user=request.user, pk=pk).first()
+        if saved is None:
+            return _err('NOT_FOUND', 'Seznam nenalezen.', status.HTTP_404_NOT_FOUND)
+        by_id = {r.id: r for r in CuratedRecipe.objects.filter(
+            id__in=[i for i in (saved.recipe_ids or []) if isinstance(i, int)],
+            status=CuratedRecipe.Status.PUBLISHED)}
+        return _ok(_saved_list_payload(saved, by_id))

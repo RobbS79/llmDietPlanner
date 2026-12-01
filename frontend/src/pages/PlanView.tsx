@@ -107,7 +107,7 @@ export const PlanView = () => {
         </div>
         <h1 className="font-display text-5xl font-black tracking-tighter uppercase mb-4 leading-none italic">Plán nenalezen<span className="text-paprika not-italic">.</span></h1>
         <p className="text-muted max-w-sm font-medium tracking-tight italic opacity-80 leading-relaxed mb-12">Tento plán neexistuje nebo k němu nemáte přístup.</p>
-        <button onClick={() => navigate('/')} className="px-10 h-14 bg-green text-white font-black uppercase text-[10px] tracking-widest rounded-xl shadow-2xl">Zpět na plány</button>
+        <button onClick={() => navigate('/plany')} className="px-10 h-14 bg-green text-white font-black uppercase text-[10px] tracking-widest rounded-xl shadow-2xl">Zpět na plány</button>
       </div>
     );
   }
@@ -123,7 +123,7 @@ export const PlanView = () => {
         {statusData?.error_message && (
           <p className="text-muted max-w-md mb-12 text-xs font-mono opacity-60 leading-relaxed">{statusData.error_message}</p>
         )}
-        <button onClick={() => navigate('/')} className="px-10 h-14 bg-green text-white font-black uppercase text-[10px] tracking-widest rounded-xl shadow-2xl">Zpět na plány</button>
+        <button onClick={() => navigate('/plany')} className="px-10 h-14 bg-green text-white font-black uppercase text-[10px] tracking-widest rounded-xl shadow-2xl">Zpět na plány</button>
       </div>
     );
   }
