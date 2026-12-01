@@ -6,6 +6,7 @@ import axios from 'axios';
 import { getStoredAttribution, getConsent, syncConsentToServer, CONSENT_VERSION, readCookie, type UtmParams } from '@/lib/analytics';
 import { getPendingPromo, clearPendingPromo } from '@/lib/promo';
 import { afterLoginPath, clearReturnIntent, isReturnPath, setReturnIntent } from '@/lib/returnIntent';
+import { hasSession } from '@/lib/auth';
 
 type Attribution = UtmParams & {
   fbp: string;
@@ -40,6 +41,11 @@ export const Login = () => {
   useEffect(() => {
     if (returnTo) setReturnIntent(returnTo); else clearReturnIntent();
   }, [returnTo]);
+
+  // Already signed in (e.g. "Vytvořit jídelníček" from a public page): skip the form.
+  useEffect(() => {
+    if (hasSession()) navigate(afterLoginPath(returnTo), { replace: true });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const loginMutation = useMutation({
     mutationFn: (data: { username: string; password: string }) => axios.post('/api/auth/login/', data),

@@ -5,9 +5,21 @@ import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Navbar } from './Navbar';
 
+const renderNav = () =>
+  render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><Navbar /></MemoryRouter></QueryClientProvider>);
+const href = (name: RegExp) => screen.getAllByRole('link', { name })[0].getAttribute('href');
+
 describe('Navbar', () => {
   it('links to the saved shopping lists', () => {
-    render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><Navbar /></MemoryRouter></QueryClientProvider>);
-    expect(screen.getAllByRole('link', { name: /Nákupní seznamy/ })[0]).toHaveAttribute('href', '/seznamy');
+    renderNav();
+    expect(href(/Nákupní seznamy/)).toBe('/seznamy');
+  });
+
+  // Site journey audit 2026-11-30: the app menu had no way to search or browse recipes.
+  it('leads with search and the recipe catalogue, plans live on their own page', () => {
+    renderNav();
+    expect(href(/Co uvařit/)).toBe('/');
+    expect(href(/^Recepty$/)).toBe('/recepty/');
+    expect(href(/Moje plány/)).toBe('/plany');
   });
 });

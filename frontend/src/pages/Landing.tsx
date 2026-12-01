@@ -12,9 +12,12 @@ import { DealsStrip } from '@/components/discover/DealsStrip';
 import { BasketTray } from '@/components/discover/BasketTray';
 import { TurnstileGate } from '@/components/discover/TurnstileGate';
 import { PlanSheet } from '@/components/plan/PlanSheet';
+import { YourStuff } from '@/components/home/YourStuff';
+import { useSignedIn } from '@/lib/useSignedIn';
 import { captureAttribution, trackAddToList, trackSearch, trackViewRecipe, type SearchSource } from '@/lib/analytics';
 import { isAccessTokenValid } from '@/lib/auth';
-import { searchRecipes, type DiscoverResult } from '@/lib/discover';
+import { getPopularRecipes, searchRecipes, type DiscoverResult } from '@/lib/discover';
+import { useQuery } from '@tanstack/react-query';
 import { setQuery, toggleRecipe } from '@/lib/basket';
 import { useBasket } from '@/lib/useBasket';
 
@@ -26,6 +29,12 @@ const EXAMPLES = ['Rychlá večeře do 30 minut', 'Co uvařit z mletého masa', 
 export const Landing = () => {
   const [params, setParams] = useSearchParams();
   const basket = useBasket();
+  const signedIn = useSignedIn();
+  // Signed-in home: popular recipes until the first search (owner choice 2026-11-30).
+  const { data: popular } = useQuery({ queryKey: ['popular-recipes'], queryFn: getPopularRecipes,
+    enabled: signedIn, staleTime: 30 * 60 * 1000 });
+  // Show three popular dishes first, so the phone screen is not one long run of photos.
+  const [popularAll, setPopularAll] = useState(false);
   const [text, setText] = useState(params.get('q') ?? '');
   const [query, setQ] = useState(params.get('q') ?? '');
   const [page, setPage] = useState(0);
@@ -105,6 +114,7 @@ export const Landing = () => {
           {/* EN: Want the whole week sorted? Put a plan together for me */}
           <p className="mt-4 text-muted">Chceš mít jasno na celý týden?{' '}
             <button type="button" onClick={() => { setPlanFromLogin(false); setPlanOpen(true); }} className="font-semibold text-green underline underline-offset-2">Poskládej mi plán</button></p>
+          {signedIn && !result && !loading && <YourStuff />}
         </section>
 
         {challenge && <TurnstileGate onToken={onToken} />}
@@ -149,6 +159,24 @@ export const Landing = () => {
             </>
           )}
         </section>
+
+        {signedIn && !result && !loading && popular && popular.length > 0 && (
+          <section aria-labelledby="popular" className="pt-8">
+            {/* EN: Popular recipes */}
+            <h2 id="popular" className="text-sm font-bold uppercase tracking-widest text-muted">Oblíbené recepty</h2>
+            <div className="my-4 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {(popularAll ? popular : popular.slice(0, 3)).map((r) => (
+                <RecipeCard key={r.id} recipe={r} picked={basket.recipeIds.includes(r.id)} onToggle={toggle} onOpen={open} />))}
+            </div>
+            {!popularAll && popular.length > 3 && (
+              <button type="button" onClick={() => setPopularAll(true)}
+                className="rounded-xl border border-line px-4 py-2.5 text-sm font-bold text-ink hover:bg-kraft">
+                {/* EN: Show more */}
+                Zobrazit další
+              </button>
+            )}
+          </section>
+        )}
 
         <BasketTray />
         <DealsStrip onPick={(q) => submit(q, 'deal')} />

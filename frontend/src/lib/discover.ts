@@ -20,6 +20,8 @@ export async function searchRecipes(q: string, page: number, turnstileToken?: st
   return res.data.data;
 }
 export const getRecipeSheet = async (id: number): Promise<RecipeSheetData> => (await api.get(`/discover/recipe/${id}/`)).data.data;
+/** Popular mains for the signed-in home (no AI call, not counted as a search). */
+export const getPopularRecipes = async (): Promise<RecipeCardData[]> => (await api.get('/discover/popular/')).data.data.recipes;
 export const getWeekDeals = async (): Promise<WeekDeal[]> => (await api.get('/deals/this-week/')).data.data.deals;
 export const composeList = async (recipeIds: number[], people: number): Promise<{ recipes: RecipeCardData[]; lines: ListLine[] }> =>
   (await api.post('/shopping-list/compose/', { recipe_ids: recipeIds, people })).data.data;
