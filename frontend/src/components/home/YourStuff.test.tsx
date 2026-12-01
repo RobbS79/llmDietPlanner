@@ -23,6 +23,8 @@ describe('YourStuff (signed-in home)', () => {
     renderIt();
     expect(await screen.findByRole('link', { name: /z cukety/ })).toHaveAttribute('href', '/nakup?seznam=5');
     expect(await screen.findByRole('link', { name: /Týden bez masa/ })).toHaveAttribute('href', '/plan/9');
+    // The plan is titled by its date; the prompt is only the subtitle.
+    expect(screen.getByRole('link', { name: /Plán z 29\. 11\./ })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Všechny plány/ })).toHaveAttribute('href', '/plany');
   });
 

@@ -38,6 +38,18 @@ describe('Signed-in home, first visit', () => {
     expect(readBasket().recipeIds).toEqual([1]);
   });
 
+  it('shows three popular dishes first and reveals the rest on request', async () => {
+    localStorage.setItem('refresh_token', 'r');
+    vi.spyOn(client, 'getPopularRecipes').mockResolvedValue(
+      [card(1, 'Kulajda'), card(2, 'Halušky'), card(3, 'Svíčková'), card(4, 'Guláš'), card(5, 'Pizza'), card(6, 'Rizoto')]);
+    renderHome();
+    expect(await screen.findByText('Kulajda')).toBeInTheDocument();
+    expect(screen.queryByText('Guláš')).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Zobrazit další' }));
+    expect(screen.getByText('Rizoto')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Zobrazit další' })).toBeNull();
+  });
+
   it('does not show them to a visitor who is not signed in', async () => {
     const popular = vi.spyOn(client, 'getPopularRecipes').mockResolvedValue([card(1, 'Kulajda')]);
     renderHome();

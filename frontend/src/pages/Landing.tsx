@@ -33,6 +33,8 @@ export const Landing = () => {
   // Signed-in home: popular recipes until the first search (owner choice 2026-11-30).
   const { data: popular } = useQuery({ queryKey: ['popular-recipes'], queryFn: getPopularRecipes,
     enabled: signedIn, staleTime: 30 * 60 * 1000 });
+  // Show three popular dishes first, so the phone screen is not one long run of photos.
+  const [popularAll, setPopularAll] = useState(false);
   const [text, setText] = useState(params.get('q') ?? '');
   const [query, setQ] = useState(params.get('q') ?? '');
   const [page, setPage] = useState(0);
@@ -162,10 +164,17 @@ export const Landing = () => {
           <section aria-labelledby="popular" className="pt-8">
             {/* EN: Popular recipes */}
             <h2 id="popular" className="text-sm font-bold uppercase tracking-widest text-muted">Oblíbené recepty</h2>
-            <div className="my-4 grid grid-cols-[repeat(auto-fill,minmax(230px,1fr))] gap-5">
-              {popular.map((r) => (
+            <div className="my-4 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {(popularAll ? popular : popular.slice(0, 3)).map((r) => (
                 <RecipeCard key={r.id} recipe={r} picked={basket.recipeIds.includes(r.id)} onToggle={toggle} onOpen={open} />))}
             </div>
+            {!popularAll && popular.length > 3 && (
+              <button type="button" onClick={() => setPopularAll(true)}
+                className="rounded-xl border border-line px-4 py-2.5 text-sm font-bold text-ink hover:bg-kraft">
+                {/* EN: Show more */}
+                Zobrazit další
+              </button>
+            )}
           </section>
         )}
 
