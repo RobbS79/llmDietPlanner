@@ -207,3 +207,13 @@ class CSPHeaderTests(TestCase):
         connect_src = directives.get("connect-src", "")
         self.assertIn("https://www.facebook.com", connect_src)
         self.assertIn("https://connect.facebook.net", connect_src)
+
+    def test_csp_allows_umami_tracker(self):
+        # The Umami tracker loads script.js from the stats host and posts
+        # events to /api/send on the same host: both directives must allow it.
+        resp = self.client.get("/health/")
+        csp = resp.headers.get("Content-Security-Policy", "")
+        directives = {d.strip().split(" ", 1)[0]: d.strip()
+                      for d in csp.split(";") if d.strip()}
+        self.assertIn("https://stats.becomelocal.cz", directives.get("script-src", ""))
+        self.assertIn("https://stats.becomelocal.cz", directives.get("connect-src", ""))

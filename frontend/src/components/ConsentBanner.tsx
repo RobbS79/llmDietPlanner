@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import axios from 'axios';
 import { getConsent, setConsent, loadPixel, CONSENT_VERSION } from '@/lib/analytics';
+import { loadUmami } from '@/lib/umami';
 
 // Binary GDPR consent banner (Přijmout / Odmítnout, equal prominence).
 // Shows until a decision exists in localStorage. Market-Paper themed.
@@ -11,7 +12,7 @@ export function ConsentBanner() {
   async function decide(consent: boolean) {
     setConsent(consent);
     setVisible(false);
-    if (consent) loadPixel();
+    if (consent) { loadPixel(); loadUmami(); }
     // Only sync to the server when authenticated. The consent endpoint is
     // IsAuthenticated, so an anonymous POST just 401s — noise on the ad funnel.
     // Anonymous consent lives in localStorage and rides the signup payload.
@@ -29,9 +30,9 @@ export function ConsentBanner() {
     <div role="dialog" aria-label="Souhlas s cookies"
          className="fixed bottom-0 inset-x-0 z-[60] border-t border-line bg-paper text-ink px-4 py-3 sm:py-4 shadow-lg">
       <div className="mx-auto max-w-4xl flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3">
-        <p className="text-xs leading-snug text-muted flex-1 sm:text-sm">
-          Používáme marketingové cookies (Meta Pixel), abychom měřili, jak lidé
-          přicházejí z reklam. Bez vašeho souhlasu se nenačtou.{' '}
+        <p className="text-sm leading-snug text-muted flex-1">
+          S vaším souhlasem měříme návštěvnost webu (Umami, bez cookies) a to,
+          jak lidé přicházejí z reklam (Meta Pixel). Bez souhlasu se nenačte ani jedno.{' '}
           <a href="/privacy" className="text-green hover:text-green-mid underline underline-offset-2 font-semibold">
             Zásady ochrany údajů
           </a>.
