@@ -1,12 +1,13 @@
 import type { RecipeCardData } from '@/lib/discover';
-import { dealBadge } from '@/lib/discover';
 
 type Props = { recipe: RecipeCardData; picked: boolean; onToggle: (id: number) => void; onOpen: (id: number) => void };
 
 export function RecipeCard({ recipe, picked, onToggle, onOpen }: Props) {
-  const meta = [recipe.minutes ? `${recipe.minutes} min` : null, recipe.kcal ? `${recipe.kcal} kcal na porci` : null]
-    .filter(Boolean).join(' · ');
-  const badge = dealBadge(recipe.deals.names);
+  // Time only: kcal is the least useful fact for someone deciding what to buy.
+  const meta = recipe.minutes ? `${recipe.minutes} min` : null;
+  // The honest count, from data on this card (same source as the deals headline).
+  const { matched, total } = recipe.deals;
+  const badge = matched > 0 ? `${matched} z ${total} surovin ve slevě` : null;
   return (
     <article className="flex flex-col overflow-hidden rounded-2xl border border-kraft bg-white">
       <button type="button" onClick={() => onOpen(recipe.id)} aria-hidden="true" tabIndex={-1} className="aspect-[4/3] bg-ink">

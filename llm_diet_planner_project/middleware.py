@@ -51,11 +51,11 @@ class SecurityHeadersMiddleware:
         if not request.path.startswith("/admin/"):
             response["Content-Security-Policy"] = (
                 "default-src 'self'; "
-                "script-src 'self' https://connect.facebook.net; "
+                "script-src 'self' https://connect.facebook.net https://stats.becomelocal.cz; "
                 "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
                 "img-src 'self' data: https://www.facebook.com; "
                 "font-src 'self' https://fonts.gstatic.com; "
-                "connect-src 'self' https://www.facebook.com https://connect.facebook.net; "
+                "connect-src 'self' https://www.facebook.com https://connect.facebook.net https://stats.becomelocal.cz; "
                 "frame-src 'none'; "
                 "object-src 'none'; "
                 "base-uri 'self'; "

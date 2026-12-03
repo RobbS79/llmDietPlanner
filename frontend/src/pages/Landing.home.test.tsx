@@ -50,6 +50,34 @@ describe('Signed-in home, first visit', () => {
     expect(screen.queryByRole('button', { name: 'Zobrazit další' })).toBeNull();
   });
 
+  it('offers search examples people actually type', async () => {
+    localStorage.setItem('refresh_token', 'r');
+    vi.spyOn(client, 'getPopularRecipes').mockResolvedValue([]);
+    renderHome();
+    expect(await screen.findByRole('button', { name: 'Co uvařit z kuřecích prsou' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Domácí krabičková dieta' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Rychlá večeře do 30 minut' })).toBeNull();
+  });
+
+  it('says what the customer gets: recipes and a shopping list with what is on sale', async () => {
+    localStorage.setItem('refresh_token', 'r');
+    vi.spyOn(client, 'getPopularRecipes').mockResolvedValue([]);
+    renderHome();
+    expect(await screen.findByText(/nákupní seznam s tím, co je tento týden v akci/)).toBeInTheDocument();
+  });
+
+  it('shows this week\'s deals above the popular dishes', async () => {
+    localStorage.setItem('refresh_token', 'r');
+    vi.spyOn(client, 'getWeekDeals').mockResolvedValue([
+      { canonical: 'mleko', name: 'Mléko', shop: 'Lidl', valid_until: '2026-12-10T00:00:00Z' },
+    ]);
+    vi.spyOn(client, 'getPopularRecipes').mockResolvedValue([card(1, 'Kulajda')]);
+    renderHome();
+    const deals = await screen.findByRole('heading', { name: 'Tento týden v akci' });
+    const popular = await screen.findByRole('heading', { name: 'Oblíbené recepty' });
+    expect(deals.compareDocumentPosition(popular) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it('does not show them to a visitor who is not signed in', async () => {
     const popular = vi.spyOn(client, 'getPopularRecipes').mockResolvedValue([card(1, 'Kulajda')]);
     renderHome();

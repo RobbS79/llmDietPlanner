@@ -27,6 +27,7 @@ import { ToastProvider } from '@/components/ui/Toast';
 import { ConsentBanner } from '@/components/ConsentBanner';
 import { isAccessTokenValid } from '@/lib/auth';
 import { loadPixel } from '@/lib/analytics';
+import { loadUmami } from '@/lib/umami';
 import { AlertCircle } from 'lucide-react';
 
 class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
@@ -60,7 +61,7 @@ export function HomeRoute() {
 
 export default function App() {
   // Returning consented users: load the pixel on boot, on every route.
-  useEffect(() => { loadPixel(); }, []);
+  useEffect(() => { loadPixel(); loadUmami(); }, []);
 
   return (
     <ErrorBoundary>
