@@ -373,6 +373,10 @@ FRESHNESS_CONFIG = {
 # --- 9. GEMINI AI CONFIGURATION ---
 GEMINI_API_KEY = os.environ.get('GEMINI_API_KEY', config('GEMINI_API_KEY', default=None))
 GEMINI_MODEL = config('GEMINI_MODEL', default='gemini-2.5-flash')
+# Used when GEMINI_MODEL is overloaded (503/429): the same request is retried once here.
+#   Checked on prod 2026-12-03: gemini-2.5-flash returned 404 for this project;
+#   gemini-3-flash-preview returned 200. It is a preview model, so re-check it if it starts failing.
+GEMINI_FALLBACK_MODEL = config('GEMINI_FALLBACK_MODEL', default='gemini-3-flash-preview')
 GEMINI_MAX_OUTPUT_TOKENS = int(config('GEMINI_MAX_OUTPUT_TOKENS', default=65536))
 GEMINI_IMAGE_MODEL = config('GEMINI_IMAGE_MODEL', default='gemini-2.5-flash-image')
 

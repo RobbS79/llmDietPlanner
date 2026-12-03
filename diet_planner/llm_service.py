@@ -34,6 +34,8 @@ from decimal import Decimal, InvalidOperation
 from django.conf import settings
 import google.generativeai as genai
 
+from diet_planner.services.gemini_fallback import generate_with_fallback
+
 if TYPE_CHECKING:
     from diet_planner.services.restrictions import ResolvedRestrictions
 
@@ -472,19 +474,27 @@ EXAMPLE INGREDIENT FORMAT:
         a non-STOP finish, unparseable JSON, or a reply without a meal name.
         """
         try:
-            gemini_model = genai.GenerativeModel(
-                model_name=model, system_instruction=system_prompt,
-            )
-            response = gemini_model.generate_content(
-                brief,
-                generation_config={
-                    "response_mime_type": "application/json",
-                    "temperature": temperature,
-                    "max_output_tokens": getattr(
-                        settings, "GEMINI_MAX_OUTPUT_TOKENS", 65536
-                    ),
-                },
-                request_options={"timeout": 120},
+            def _call(model_name: str):
+                gemini_model = genai.GenerativeModel(
+                    model_name=model_name, system_instruction=system_prompt,
+                )
+                return gemini_model.generate_content(
+                    brief,
+                    generation_config={
+                        "response_mime_type": "application/json",
+                        "temperature": temperature,
+                        "max_output_tokens": getattr(
+                            settings, "GEMINI_MAX_OUTPUT_TOKENS", 65536
+                        ),
+                    },
+                    request_options={"timeout": 120},
+                )
+
+            # Overloaded primary (503/429) -> same request on the fallback model.
+            response = generate_with_fallback(
+                _call,
+                primary=model,
+                fallback=getattr(settings, "GEMINI_FALLBACK_MODEL", ""),
             )
             candidates = getattr(response, 'candidates', None)
             finish_name = None
