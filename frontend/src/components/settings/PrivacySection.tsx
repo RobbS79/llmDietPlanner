@@ -51,9 +51,9 @@ export function PrivacySection({ profile }: { profile: Profile }) {
 
       <div className="flex items-center justify-between gap-4">
         <div>
-          <h3 className="text-sm font-black text-ink uppercase tracking-tight mb-1">Marketingové cookies</h3>
+          <h3 className="text-sm font-black text-ink uppercase tracking-tight mb-1">Měření návštěvnosti a reklam</h3>
           <p className="text-xs text-muted font-bold max-w-md">
-            Používáme Meta Pixel k měření účinnosti reklam. Změna se plně projeví po znovunačtení stránky.
+            Měříme návštěvnost webu (Umami, bez cookies) a účinnost reklam (Meta Pixel). Změna se plně projeví po znovunačtení stránky.
           </p>
         </div>
         <button
