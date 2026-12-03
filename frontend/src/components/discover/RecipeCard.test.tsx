@@ -7,11 +7,18 @@ const card = { id: 3, slug: 's', name: 'Losos s medovo-česnekovou omáčkou z h
   minutes: 20, kcal: null, deals: { matched: 1, total: 6, names: ['česnek'], items: [] } };
 
 describe('RecipeCard', () => {
-  it('shows time, hides unknown kcal, shows the deals badge', () => {
-    render(<RecipeCard recipe={card} picked={false} onToggle={() => {}} onOpen={() => {}} />);
+  it('shows time and the honest on-sale count, and never shows kcal', () => {
+    render(<RecipeCard recipe={{ ...card, kcal: 500 }} picked={false} onToggle={() => {}} onOpen={() => {}} />);
     expect(screen.getByText('20 min')).toBeInTheDocument();
     expect(screen.queryByText(/kcal/)).toBeNull();
-    expect(screen.getByText('V akci: česnek')).toBeInTheDocument();
+    expect(screen.getByText('1 z 6 surovin ve slevě')).toBeInTheDocument();
+    expect(screen.queryByText(/V akci:/)).toBeNull();
+  });
+
+  it('shows no on-sale line when nothing matches', () => {
+    render(<RecipeCard recipe={{ ...card, deals: { matched: 0, total: 6, names: [], items: [] } }}
+      picked={false} onToggle={() => {}} onOpen={() => {}} />);
+    expect(screen.queryByText(/surovin ve slevě/)).toBeNull();
   });
 
   it('toggles and opens', async () => {
