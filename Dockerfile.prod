@@ -12,6 +12,8 @@
     ARG VITE_ADS_ENABLED
     # Turnstile widget key; must equal the runtime TURNSTILE_SITE_KEY (discover_guard)
     ARG VITE_TURNSTILE_SITE_KEY
+    # Umami website id (lib/umami.ts); unset = tracker never loads
+    ARG VITE_UMAMI_WEBSITE_ID
 
     # Copy package files first to optimize layer caching
     COPY frontend/package*.json ./
@@ -26,6 +28,7 @@
         VITE_FB_PIXEL_ID=$VITE_FB_PIXEL_ID \
         VITE_ADS_ENABLED=$VITE_ADS_ENABLED \
         VITE_TURNSTILE_SITE_KEY=$VITE_TURNSTILE_SITE_KEY \
+        VITE_UMAMI_WEBSITE_ID=$VITE_UMAMI_WEBSITE_ID \
         npm run build:prod
     
     # --- STAGE 2: Python / Django ---
