@@ -173,21 +173,28 @@ def _default_generate(system_prompt: str, user_text: str) -> str:
     import google.generativeai as genai
     from django.conf import settings
 
+    from diet_planner.services.gemini_fallback import generate_with_fallback
+
     genai.configure(api_key=getattr(settings, 'GEMINI_API_KEY', None))
-    model = genai.GenerativeModel(
-        model_name=getattr(settings, 'GEMINI_MODEL', 'gemini-2.5-flash'),
-        system_instruction=system_prompt,
-    )
-    # Deterministic + native JSON: facet extraction was a coin flip at default
-    # temperature (goal 133 — same prompt, empty on ~half of samples).
-    resp = model.generate_content(
-        user_text,
-        generation_config=genai.types.GenerationConfig(
-            temperature=0.0,
-            response_mime_type='application/json',
-        ),
-        # A hung Gemini request must not hold a worker thread indefinitely.
-        request_options={'timeout': 10},
+
+    def _call(model_name: str):
+        model = genai.GenerativeModel(model_name=model_name, system_instruction=system_prompt)
+        # Deterministic + native JSON: facet extraction was a coin flip at default
+        # temperature (goal 133 — same prompt, empty on ~half of samples).
+        return model.generate_content(
+            user_text,
+            generation_config=genai.types.GenerationConfig(
+                temperature=0.0,
+                response_mime_type='application/json',
+            ),
+            # A hung Gemini request must not hold a worker thread indefinitely.
+            request_options={'timeout': 10},
+        )
+
+    resp = generate_with_fallback(
+        _call,
+        primary=getattr(settings, 'GEMINI_MODEL', 'gemini-2.5-flash'),
+        fallback=getattr(settings, 'GEMINI_FALLBACK_MODEL', ''),
     )
     return getattr(resp, 'text', '') or ''
 
