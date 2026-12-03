@@ -23,8 +23,10 @@ import { useBasket } from '@/lib/useBasket';
 
 // EN: Quick dinner under 30 minutes / What to cook from minced meat / I have potatoes and eggs at home /
 //     Something with chicken / Lighter meals for weight loss / Meat-free
-const EXAMPLES = ['Rychlá večeře do 30 minut', 'Co uvařit z mletého masa', 'Mám doma brambory a vajíčka',
-  'Něco s kuřecím masem', 'Lehčí jídla na hubnutí', 'Bez masa'];
+// Phrasings people really type (see docs/customer-journey-prompting.md).
+// "Lehčí jídla na hubnutí" and "Bez masa" stay: weight loss is the largest search cluster.
+const EXAMPLES = ['Co uvařit z kuřecích prsou', 'Co uvařit z cukety', 'Lehčí jídla na hubnutí',
+  'Domácí krabičková dieta', 'Keto', 'Bez masa'];
 
 export const Landing = () => {
   const [params, setParams] = useSearchParams();
@@ -94,8 +96,8 @@ export const Landing = () => {
         <section className="max-w-3xl pb-2 pt-8 sm:pt-12">
           {/* EN: What to cook today? */}
           <h1 className="font-display text-5xl font-extrabold leading-none tracking-tight sm:text-7xl">Co dnes uvařit?</h1>
-          {/* EN: Type what you feel like or what you have at home. You'll see recipes right away, plus what's on sale right now. */}
-          <p className="mb-6 mt-4 max-w-prose text-xl text-muted">Napiš, na co máš chuť nebo co máš doma. Hned uvidíš recepty i to, co je zrovna v akci.</p>
+          {/* EN: Write what you have or fancy. You get recipes and a shopping list with what is on sale this week. */}
+          <p className="mb-6 mt-4 max-w-prose text-xl text-muted">Napiš, co máš doma nebo na co máš chuť. Dostaneš recepty a nákupní seznam s tím, co je tento týden v akci.</p>
           <form onSubmit={(e) => { e.preventDefault(); submit(text, 'typed'); }} className="flex gap-2 rounded-2xl border-2 border-ink bg-white p-1.5">
             {/* EN: What do you want to cook */}
             <label htmlFor="discover-q" className="sr-only">Co chceš uvařit</label>
@@ -160,6 +162,9 @@ export const Landing = () => {
           )}
         </section>
 
+        {/* Deals come before the popular dishes: the on-sale cue is what moves a shopper to the list. */}
+        <DealsStrip onPick={(q) => submit(q, 'deal')} />
+
         {signedIn && !result && !loading && popular && popular.length > 0 && (
           <section aria-labelledby="popular" className="pt-8">
             {/* EN: Popular recipes */}
@@ -179,7 +184,6 @@ export const Landing = () => {
         )}
 
         <BasketTray />
-        <DealsStrip onPick={(q) => submit(q, 'deal')} />
       </main>
 
       {openId !== null && <RecipeSheet id={openId} picked={basket.recipeIds.includes(openId)} onToggle={toggle} onClose={() => setOpenId(null)} />}
