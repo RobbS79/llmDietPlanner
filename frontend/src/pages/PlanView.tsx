@@ -1,7 +1,8 @@
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { AlertCircle, MapPin, Timer, Globe, Download, UtensilsCrossed, ChefHat, Flame } from 'lucide-react';
+import { AlertCircle, MapPin, Timer, Globe, Download, UtensilsCrossed, ChefHat, Flame, ShoppingBasket } from 'lucide-react';
 import { api } from '@/lib/api';
+import { addRecipes } from '@/lib/basket';
 import { MainLayout } from '@/components/layout/MainLayout';
 import { Badge } from '@/components/ui/Badge';
 import { LoadingScreen } from '@/components/ui/LoadingScreen';
@@ -162,12 +163,15 @@ export const PlanView = () => {
             </div>
           </div>
 
+          <div className="flex flex-col gap-3">
+          <PlanToListButton basketRecipeIds={goalDetail.basket_recipe_ids || []} />
           <button
             onClick={() => exportPlanAsText(goalDetail, plan)}
             className="flex items-center gap-3 bg-green text-white px-10 h-16 rounded-2xl font-black uppercase text-xs tracking-[0.2em] shadow-2xl active:scale-95 border-b-4 border-green-mid"
           >
             <Download size={20} /> Exportovat
           </button>
+          </div>
         </header>
 
         {/* Your request — surface the original prompt so the user sees what they asked for */}
@@ -276,5 +280,20 @@ export const PlanView = () => {
       <AdRail slot="plan-right" />
       </div>
     </MainLayout>
+  );
+};
+
+/** Plan -> the same shopping list search uses (site journey audit 2026-11-30). */
+export const PlanToListButton = ({ basketRecipeIds }: { basketRecipeIds: number[] }) => {
+  const navigate = useNavigate();
+  if (!basketRecipeIds.length) return null;
+  return (
+    <button
+      onClick={() => { addRecipes(basketRecipeIds); navigate('/nakup'); }}
+      className="flex items-center gap-3 bg-yellow-300 text-ink px-10 h-16 rounded-2xl font-black uppercase text-xs tracking-[0.2em] active:scale-95"
+    >
+      {/* EN: Add to the shopping list */}
+      <ShoppingBasket size={20} /> Dát do nákupního seznamu
+    </button>
   );
 };

@@ -1,6 +1,6 @@
 // frontend/src/lib/basket.test.ts
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { readBasket, toggleRecipe, setPeople, toggleAtHome, clearBasket, attachBasketAfterLogin, BASKET_KEY } from './basket';
+import { addRecipes, MAX_RECIPES, readBasket, toggleRecipe, setPeople, toggleAtHome, clearBasket, attachBasketAfterLogin, BASKET_KEY } from './basket';
 import { api } from './api';
 
 describe('basket', () => {
@@ -51,5 +51,16 @@ describe('basket', () => {
     toggleRecipe(1);
     clearBasket();
     expect(readBasket().recipeIds).toEqual([]);
+  });
+
+  // Plan -> shopping list (site journey audit 2026-11-30): add a plan's dishes without
+  // dropping what is already picked, each dish once, newest kept under the cap.
+  it('adds several dishes at once, keeping earlier picks and skipping repeats', () => {
+    toggleRecipe(1);
+    addRecipes([2, 1, 3]);
+    expect(readBasket().recipeIds).toEqual([1, 2, 3]);
+    addRecipes(Array.from({ length: 20 }, (_, i) => 100 + i));
+    expect(readBasket().recipeIds).toHaveLength(MAX_RECIPES);
+    expect(readBasket().recipeIds.at(-1)).toBe(119);
   });
 });
