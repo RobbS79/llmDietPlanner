@@ -6,6 +6,7 @@ import { api } from '@/lib/api';
 import { getFoodImageUrl } from '@/lib/food-image';
 import { Card } from '@/components/ui/Card';
 import { PublicHeader } from '@/components/layout/PublicHeader';
+import { SearchBox } from '@/components/discover/SearchBox';
 import { getRecipeDeals } from '@/lib/pricing';
 import { czechPlural, PORTION_FORMS } from '@/lib/portions';
 
@@ -31,6 +32,8 @@ export const RecipeIndexPage = () => {
           <p className="text-muted text-lg mt-4 max-w-xl">
             Recepty s nutričními hodnotami, podrobnými postupy a ingrediencemi.
           </p>
+          {/* Catalogue -> search (site journey audit 2026-11-30): the full collection is behind search. */}
+          <div className="mt-6 max-w-2xl"><SearchBox /></div>
         </header>
 
         {isLoading ? (
