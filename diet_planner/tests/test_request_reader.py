@@ -65,7 +65,19 @@ class RequestReaderTest(SimpleTestCase):
 
     def test_huge_values_are_capped(self):
         r = read('x', meals={'dinner': 99}, people=1000)
-        self.assertEqual((r.meals, r.people), ({'dinner': 14}, 30))
+        self.assertEqual((r.meals, r.people), ({'dinner': 14}, 20))
+
+    def test_more_than_twenty_people_is_said_not_cut_silently(self):
+        r = read('Oslava pro 30 lidí', kind='table', people=30)
+        self.assertEqual((r.people, r.people_asked), (20, 30))
+        self.assertEqual(r.to_dict()['people_note'], 'Umíme to nejvýš pro 20 lidí, počítáme tedy s 20.')
+
+    def test_twenty_people_has_no_note(self):
+        self.assertIsNone(read('Večeře pro 20', people=20).to_dict()['people_note'])
+
+    def test_twenty_guests_plus_the_host_is_over_the_limit(self):
+        r = read('přijde 20 lidí', kind='table', people=20, people_are_guests=True)
+        self.assertEqual((r.people, r.people_asked), (20, 21))
 
     def test_prose_around_the_json_is_tolerated(self):
         r = read_request('oběd pro 3', generate=lambda s, u: (

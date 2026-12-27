@@ -38,7 +38,10 @@ export function toggleRecipe(id: number): Basket {
   return write({ ...b, recipeIds });
 }
 
-export const setPeople = (n: number) => write({ ...readBasket(), people: Math.min(6, Math.max(1, Math.round(n))) });
+/** The one people limit, same as the server's (shopping_compose.PEOPLE_MAX). */
+export const MAX_PEOPLE = 20;
+export const clampPeople = (n: number) => Math.min(MAX_PEOPLE, Math.max(1, Math.round(n)));
+export const setPeople = (n: number) => write({ ...readBasket(), people: clampPeople(n) });
 export const setQuery = (query: string) => write({ ...readBasket(), query: query.slice(0, 300) });
 
 export function toggleAtHome(key: string): Basket {

@@ -63,4 +63,5 @@ class ComposeTest(TestCase):
 
     def test_people_is_clamped(self):
         a = _r('a', [('rýže', 'rice', 100, 'g')])
-        self.assertEqual(compose_shopping_list([a], people=99, deal_index={})[0]['amount'], 600)
+        self.assertEqual(compose_shopping_list([a], people=99, deal_index={})[0]['amount'], 2000)
+        self.assertEqual(compose_shopping_list([a], people=20, deal_index={})[0]['amount'], 2000)

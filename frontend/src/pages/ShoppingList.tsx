@@ -8,7 +8,7 @@ import { SignupSheet } from '@/components/auth/SignupSheet';
 import { PlanSheet } from '@/components/plan/PlanSheet';
 import { dishesWord } from '@/components/discover/BasketTray';
 import { composeList, formatAmount, formatDealDate, type ListLine } from '@/lib/discover';
-import { attachBasketAfterLogin, readBasket, setPeople, toggleAtHome, type AttachResult } from '@/lib/basket';
+import { attachBasketAfterLogin, clampPeople, MAX_PEOPLE, readBasket, setPeople, toggleAtHome, type AttachResult } from '@/lib/basket';
 import { useBasket } from '@/lib/useBasket';
 import { confirmSession, isAccessTokenValid } from '@/lib/auth';
 import { fetchSavedList, savedOn } from '@/lib/savedLists';
@@ -74,7 +74,7 @@ export function ShoppingList() {
 
   const save = async () => { if (inFlight.current) return; if (!signedIn) { setSignup(true); return; } await attach(); };
   const changePeople = (n: number) => {
-    if (snap) setSnap({ ...snap, people: Math.min(6, Math.max(1, n)) });
+    if (snap) setSnap({ ...snap, people: clampPeople(n) });
     else setPeople(n);
   };
   const markHome = (k: string) => {
@@ -152,8 +152,10 @@ export function ShoppingList() {
               <span>Pro kolik lidí</span>
               <button type="button" aria-label="Méně lidí" onClick={() => changePeople(people - 1)} className="h-9 w-9 rounded-full border border-kraft bg-white">−</button>
               <span className="w-6 text-center tabular-nums" aria-live="polite">{people}</span>
-              <button type="button" aria-label="Více lidí" onClick={() => changePeople(people + 1)} className="h-9 w-9 rounded-full border border-kraft bg-white">+</button>
+              <button type="button" aria-label="Více lidí" onClick={() => changePeople(people + 1)} disabled={people >= MAX_PEOPLE} className="h-9 w-9 rounded-full border border-kraft bg-white disabled:opacity-40">+</button>
             </div>
+            {/* EN: At most 20 people. */}
+            {people >= MAX_PEOPLE && <p className="mt-1 text-[15px] text-muted">Nejvíc pro {MAX_PEOPLE} lidí.</p>}
             {/* EN: Tick off what you have at home with the "I have it at home" button. */}
             <p className="mt-2 text-[15px] text-muted">Co máš doma, odškrtni tlačítkem „mám doma“.</p>
             {/* EN: On sale this week */}

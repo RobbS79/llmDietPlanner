@@ -1,6 +1,6 @@
 // frontend/src/lib/basket.test.ts
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { readBasket, toggleRecipe, setPeople, toggleAtHome, clearBasket, attachBasketAfterLogin, BASKET_KEY } from './basket';
+import { readBasket, toggleRecipe, setPeople, toggleAtHome, clearBasket, attachBasketAfterLogin, BASKET_KEY, MAX_PEOPLE } from './basket';
 import { api } from './api';
 
 describe('basket', () => {
@@ -19,9 +19,12 @@ describe('basket', () => {
     expect(readBasket().recipeIds).toHaveLength(12);
   });
 
-  it('clamps people to 1..6 and toggles at-home keys', () => {
-    setPeople(9);
-    expect(readBasket().people).toBe(6);
+  it('clamps people to 1..20 and toggles at-home keys', () => {
+    setPeople(12);
+    expect(readBasket().people).toBe(12);
+    setPeople(30);
+    expect(readBasket().people).toBe(MAX_PEOPLE);
+    expect(MAX_PEOPLE).toBe(20);
     toggleAtHome('garlic|ks');
     expect(readBasket().atHome).toEqual(['garlic|ks']);
   });

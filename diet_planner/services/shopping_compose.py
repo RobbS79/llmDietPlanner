@@ -7,7 +7,20 @@ grams, no amount for a spoon of something.
 import math
 from typing import Any, Dict, List, Optional, Tuple
 
-PEOPLE_MIN, PEOPLE_MAX = 1, 6
+#: The ONE people limit: the request reader, the plan and every list use it.
+PEOPLE_MIN, PEOPLE_MAX = 1, 20
+
+
+def people_note(asked) -> Optional[str]:
+    """What to tell someone who asked for more people than we handle."""
+    try:
+        asked = int(asked)
+    except (TypeError, ValueError):
+        return None
+    if asked <= PEOPLE_MAX:
+        return None
+    # EN: We can do it for at most 20 people, so we count with 20.
+    return f'Umíme to nejvýš pro {PEOPLE_MAX} lidí, počítáme tedy s {PEOPLE_MAX}.'
 _WHOLE = ('ks', 'stroužk', 'stroužek', 'plátk', 'svazek', 'konzerv', 'balen')
 _NO_AMOUNT = ('lžíc', 'lžič', 'špetk', 'dle chuti', 'hrst')
 

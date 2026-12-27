@@ -22,6 +22,7 @@ from typing import Callable, Dict, List, Optional, Set
 
 from diet_planner.services.allergens import allergy_notes
 from diet_planner.services.meal_locator import POOL_SLOTS
+from diet_planner.services.shopping_compose import PEOPLE_MAX, people_note
 from diet_planner.services.prompt_facets import (
     ENFORCEABLE_DIETARY_TAGS,
     _coerce_time_minutes,
@@ -38,7 +39,7 @@ DEFAULT_PEOPLE = 2
 DEFAULT_FAMILY_PEOPLE = 4
 DEFAULT_MAX_MINUTES = 30
 MAX_PER_SLOT = 14  # same ceiling as DietaryGoalCreateRequest
-MAX_PEOPLE = 30
+MAX_PEOPLE = PEOPLE_MAX  # one limit for the reading, the plan and the list
 
 # Three kinds of meal, inferred and never asked (product decision 2026-12-27):
 #   normal  - one main (+ its side) per meal, for several meals
@@ -86,6 +87,8 @@ class RequestReading:
     courses: List[str] = field(default_factory=list)
     # People = stated guests + the host ("pro 6, i s tebou").
     host_included: bool = False
+    #: The number asked for when it was over MAX_PEOPLE (we say so), else None.
+    people_asked: Optional[int] = None
     unsupported_reason: Optional[str] = None
     diets: List[DietNeed] = field(default_factory=list)
     allergies: Set[str] = field(default_factory=set)
@@ -114,6 +117,8 @@ class RequestReading:
             'dishes': self.dishes,
             'courses': list(self.courses),
             'host_included': self.host_included,
+            'people_asked': self.people_asked,
+            'people_note': people_note(self.people_asked),
             'unsupported_reason': self.unsupported_reason,
             'unsupported_message': self.unsupported_message(),
             'meals': dict(self.meals),
@@ -278,13 +283,15 @@ def build_reading(data: Optional[dict], prompt: str) -> RequestReading:
     one_meal = kind in ('courses', 'table')
     label = _label(data.get('label')) if kind != 'normal' else None
 
-    people = _count(data.get('people'), MAX_PEOPLE)
+    asked = _count(data.get('people'), 10_000)
+    people = min(asked, MAX_PEOPLE) if asked else None
     if people is None:
         people = DEFAULT_FAMILY_PEOPLE if data.get('family') is True else DEFAULT_PEOPLE
         guessed.add('people')
     host_included = False
     if 'people' not in guessed and data.get('people_are_guests') is True:
-        people = min(people + 1, MAX_PEOPLE)  # the host eats too
+        asked += 1  # the host eats too
+        people = min(asked, MAX_PEOPLE)
         host_included = True
 
     raw = data.get('meals') if isinstance(data.get('meals'), dict) else {}
@@ -331,6 +338,7 @@ def build_reading(data: Optional[dict], prompt: str) -> RequestReading:
         meals=meals, people=people, max_time_minutes=minutes, kind=kind, label=label,
         table_style=table_style, dishes=dishes, courses=courses,
         host_included=host_included, unsupported_reason=reason,
+        people_asked=asked if asked and asked > MAX_PEOPLE else None,
         diets=_diets(data.get('diets'), people), allergies=allergies,
         unhandled_allergies=unhandled, guessed=guessed, understood=understood,
     )

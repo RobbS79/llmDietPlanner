@@ -176,6 +176,23 @@ class DiscoverViewsTest(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(len(resp.json()['data']['lines']), 2)
 
+    def test_compose_over_twenty_people_says_so(self):
+        resp = self.client.post('/api/shopping-list/compose/',
+                                {'recipe_ids': [self.a.id], 'people': 30}, format='json')
+        data = resp.json()['data']
+        self.assertEqual((data['people'], data['people_note']), (20, 'Umíme to nejvýš pro 20 lidí, počítáme tedy s 20.'))
+        ok = self.client.post('/api/shopping-list/compose/',
+                              {'recipe_ids': [self.a.id], 'people': 12}, format='json')
+        self.assertEqual((ok.json()['data']['people'], ok.json()['data']['people_note']), (12, None))
+
+    def test_saved_list_keeps_up_to_twenty_people(self):
+        self.client.force_authenticate(get_user_model().objects.create(username='velka'))
+        resp = self.client.post('/api/shopping-lists/', {'recipe_ids': [self.a.id], 'people': 30},
+                                format='json')
+        self.assertEqual(resp.status_code, 201)
+        self.assertEqual(resp.json()['data']['people_note'], 'Umíme to nejvýš pro 20 lidí, počítáme tedy s 20.')
+        self.assertEqual(SavedShoppingList.objects.get(id=resp.json()['data']['id']).people, 20)
+
     def test_compose_dedupes_ids_keeping_order(self):
         resp = self.client.post('/api/shopping-list/compose/',
                                 {'recipe_ids': [self.b.id, self.a.id, self.b.id]}, format='json')

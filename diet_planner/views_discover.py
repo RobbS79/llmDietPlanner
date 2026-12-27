@@ -15,7 +15,9 @@ from diet_planner.services.discover_guard import (
     challenge_needed, result_key, verify_challenge,
 )
 from diet_planner.services.recipe_deals import active_deal_index
-from diet_planner.services.shopping_compose import compose_shopping_list
+from diet_planner.services.shopping_compose import (
+    PEOPLE_MAX, PEOPLE_MIN, compose_shopping_list, people_note,
+)
 from diet_planner.throttles import (
     ComposeThrottle, DiscoverBurstThrottle, DiscoverDayThrottle, DiscoverSheetThrottle,
 )
@@ -168,10 +170,11 @@ class ShoppingListComposeView(APIView):
 
     def post(self, request):
         recipes = _published(request.data.get('recipe_ids') or [])
-        people = _int(request.data.get('people', 2), 2)
+        asked = _int(request.data.get('people', 2), 2)
+        people = min(max(asked, PEOPLE_MIN), PEOPLE_MAX)
         lines = compose_shopping_list(recipes, people=people, deal_index=active_deal_index())
         return _ok({'recipes': [recipe_card(r, deal_index={}, slug_cache={}) for r in recipes],
-                    'lines': lines})
+                    'lines': lines, 'people': people, 'people_note': people_note(asked)})
 
 
 def _saved_list_payload(saved, by_id):
@@ -204,13 +207,15 @@ class SavedShoppingListView(APIView):
         recipes = _published(request.data.get('recipe_ids') or [])
         if not recipes:
             return _err('EMPTY_LIST', 'Seznam je prázdný.', status.HTTP_400_BAD_REQUEST)
-        people = min(max(_int(request.data.get('people', 2) or 2, 2), 1), 6)
+        asked = _int(request.data.get('people', 2) or 2, 2)
+        people = min(max(asked, PEOPLE_MIN), PEOPLE_MAX)
         at_home = request.data.get('at_home') or []
         saved = SavedShoppingList.objects.create(
             user=request.user, recipe_ids=[r.id for r in recipes], people=people,
             at_home=[str(k)[:120] for k in (at_home if isinstance(at_home, list) else [])][:200],
             query=str(request.data.get('query', '') or '')[:300])
-        return _ok({'id': saved.id}, status.HTTP_201_CREATED)
+        return _ok({'id': saved.id, 'people': people, 'people_note': people_note(asked)},
+                   status.HTTP_201_CREATED)
 
 
 class SavedShoppingListDetailView(APIView):
