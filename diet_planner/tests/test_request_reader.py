@@ -95,6 +95,21 @@ class AllergyTest(SimpleTestCase):
         r = read_request('Jsem alergický na kiwi', generate=boom)
         self.assertEqual(r.unhandled_allergies, {'unclear'})
 
+    def test_allergy_without_diacritics_is_still_recognised(self):
+        r = read('vecere pro 4, syn ma alergii na orechy', people=4, allergies=['orechy'])
+        self.assertEqual((r.allergies, r.unhandled_allergies), ({'nuts'}, set()))
+
+    def test_backstop_without_diacritics_when_the_llm_misses_it(self):
+        r = read('vecere pro 2, mam alergii na arasidy', people=2)
+        self.assertEqual(r.allergies, {'peanut'})
+
+    def test_minutes_are_not_nuts(self):
+        r = read('Večeře pro dva, mám alergii na kiwi, do 30 minut', people=2, allergies=['kiwi'])
+        self.assertEqual((r.allergies, r.unhandled_allergies), (set(), {'kiwi'}))
+
+    def test_gluten_inside_a_word_still_counts(self):
+        self.assertEqual(read('Mám alergii, jím jen bezlepkové', people=1).allergies, {'gluten'})
+
     def test_disliking_fish_is_not_an_allergy(self):
         self.assertEqual(read('4 večeře, bez ryb', meals={'dinner': 4}).allergies, set())
 
@@ -182,3 +197,23 @@ class CurrentPlanFlowTest(SimpleTestCase):
         goal = SimpleNamespace(prompt='Grilovačka pro 6 lidí, jeden z nich je vegetarián',
                                dietary_restrictions='')
         self.assertIn('vegetarian', RestrictionResolver().resolve(goal).tags)
+
+
+class ReadingGateTest(SimpleTestCase):
+    """The live check's own rules (manage.py check_request_reading)."""
+
+    def test_wrong_keys_lists_only_mismatches(self):
+        from diet_planner.management.commands.check_request_reading import wrong_keys
+        got = {'people': 6, 'kind': 'table'}
+        self.assertEqual(wrong_keys(got, {'people': 6, 'kind': 'normal'}), {'kind': 'table'})
+
+    def test_a_tuple_allows_any_of_its_values(self):
+        from diet_planner.management.commands.check_request_reading import wrong_keys
+        allowed = {'unsupported_message': ('Cukroví zatím neumíme.', 'Vánoční cukroví zatím neumíme.')}
+        self.assertEqual(wrong_keys({'unsupported_message': 'Vánoční cukroví zatím neumíme.'}, allowed), {})
+        self.assertEqual(wrong_keys({'unsupported_message': 'Jiné.'}, allowed), {'unsupported_message': 'Jiné.'})
+
+    def test_the_gate_has_twenty_tune_and_ten_holdout_sentences(self):
+        from diet_planner.management.commands._reading_sentences import HOLDOUT, TUNE
+        self.assertEqual((len(TUNE), len(HOLDOUT)), (20, 10))
+        self.assertFalse({s for s, _ in TUNE} & {s for s, _ in HOLDOUT})

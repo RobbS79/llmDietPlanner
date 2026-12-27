@@ -15,6 +15,8 @@ the LLM, and anything we have no rule for is returned in `unhandled_allergies`.
 from __future__ import annotations
 
 import logging
+import re
+import unicodedata
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional, Set
 
@@ -158,7 +160,10 @@ _SYSTEM_PROMPT = (
     'everyone}. "jeden z nich je vegetarián" -> {"tag": "vegetarian", '
     '"people": 1};\n'
     '  "allergies": foods someone is allergic or intolerant to, in the user\'s '
-    "own words, including ones you do not recognise;\n"
+    "own words, including ones you do not recognise. Only when the request "
+    "says allergy, intolerance or coeliac disease (alergie, alergický, "
+    'intolerance, celiakie): a food the user simply does not want ("bez ryb", '
+    '"žádné houby ani ryby", "nic pálivého") is NOT an allergy;\n'
     '  "max_time_minutes": integer, only when a cooking time limit is stated, '
     "in minutes (one hour -> 60), else null.\n"
     "No prose, JSON only."
@@ -201,9 +206,19 @@ def _label(value) -> Optional[str]:
     return text[:1].upper() + text[1:] if text else None
 
 
+def _plain(text: str) -> str:
+    """Lowercase without diacritics: people type "orechy" for "ořechy"."""
+    return ''.join(c for c in unicodedata.normalize('NFKD', text.lower())
+                   if not unicodedata.combining(c))
+
+
 def _match_allergens(text: str) -> Set[str]:
-    found = {name for needle, (name, _) in _ALLERGEN_VOCAB.items() if needle in text}
-    if any(word in text for word in _GLUTEN_WORDS):
+    text = _plain(text)
+    # Needles match at the START of a word: "nut" must not match "minut".
+    # Gluten words stay substrings, so "bezlepkové" still counts.
+    found = {name for needle, (name, _) in _ALLERGEN_VOCAB.items()
+             if re.search(r'\b' + re.escape(_plain(needle)), text)}
+    if any(_plain(word) in text for word in _GLUTEN_WORDS):
         found.add('gluten')
     return found
 

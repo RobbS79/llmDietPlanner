@@ -3,13 +3,16 @@
 Costs one Gemini call per sentence; no database access. The unit tests use
 canned LLM answers, so THIS is what shows whether Gemini really understands.
 
-    python manage.py check_request_reading
+    python manage.py check_request_reading                 # the basic cases
+    python manage.py check_request_reading --set tune      # 20 to improve the prompt on
+    python manage.py check_request_reading --set holdout   # 10 for the FINAL check only
     python manage.py check_request_reading "Večeře pro 6 lidí"
 """
 import json
 
 from django.core.management.base import BaseCommand, CommandError
 
+from diet_planner.management.commands._reading_sentences import HOLDOUT, TUNE
 from diet_planner.services.request_reader import read_request
 
 VEGGIE_ONE = [{'tag': 'vegetarian', 'people': 1}]
@@ -46,9 +49,19 @@ CASES = [
     ('Raclette pro 8',
      {'kind': 'unsupported',
       'unsupported_message': 'Raclette zatím neumíme. Můžeme k němu navrhnout saláty a přílohy.'}),
+    # The label is the visitor's own word, so either wording is right.
     ('Vánoční cukroví',
-     {'kind': 'unsupported', 'unsupported_message': 'Cukroví zatím neumíme.'}),
+     {'kind': 'unsupported',
+      'unsupported_message': ('Cukroví zatím neumíme.', 'Vánoční cukroví zatím neumíme.')}),
 ]
+SETS = {'basic': CASES, 'tune': TUNE, 'holdout': HOLDOUT}
+
+
+def wrong_keys(got: dict, expected: dict) -> dict:
+    """The checked keys whose value is wrong; a tuple means any of its values."""
+    def ok(value, want):
+        return value in want if isinstance(want, tuple) else value == want
+    return {k: got.get(k) for k, want in expected.items() if not ok(got.get(k), want)}
 
 
 class Command(BaseCommand):
@@ -56,6 +69,7 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument('sentence', nargs='*')
+        parser.add_argument('--set', choices=sorted(SETS), default='basic', dest='case_set')
 
     def handle(self, *args, **options):
         if options['sentence']:
@@ -63,15 +77,16 @@ class Command(BaseCommand):
                 self.stdout.write(sentence)
                 self.stdout.write(json.dumps(read_request(sentence).to_dict(), ensure_ascii=False))
             return
+        cases = SETS[options['case_set']]
         failed = 0
-        for sentence, expected in CASES:
+        for sentence, expected in cases:
             got = read_request(sentence).to_dict()
-            wrong = {k: got[k] for k, v in expected.items() if got[k] != v}
+            wrong = wrong_keys(got, expected)
             ok = got['understood'] and not wrong
             failed += not ok
             self.stdout.write(f"{'OK  ' if ok else 'FAIL'} {sentence}")
             if not ok:
-                self.stdout.write(f"     expected {expected}\n     got      {got}")
-        self.stdout.write(f"{len(CASES) - failed} of {len(CASES)} understood")
+                self.stdout.write(f"     wrong    {wrong}\n     expected {expected}\n     got      {got}")
+        self.stdout.write(f"{len(cases) - failed} of {len(cases)} understood")
         if failed:
             raise CommandError(f'{failed} sentence(s) misread')
