@@ -48,6 +48,10 @@ _NOT_GRILL = re.compile(r'\b(polevk|zelnack|cesneck|gulas)|na panvi|z panve')
 #: A salad or potato side, for rows the dish-role pass has not tagged yet.
 _SIDE_NAME = re.compile(r'\b(salat|coleslaw|tzatziki)|^(pecene )?brambor(y|ove klinky)\b')
 _NOT_SIDE = re.compile(r'\b(polevk|gulas|placky|halusky|knedl)')
+#: What people bring to a grilovačka next to the grill: salads, potatoes,
+#: vegetables, bread, dips. Not a sauce or rice, even when tagged "side".
+_BBQ_SIDE = re.compile(r'\b(salat|coleslaw|tzatziki|brambor|zelenin|kukuric|baget|chleb|dip|hummus)')
+_NOT_BBQ_SIDE = re.compile(r'\b(omack|ryze|polevk|kase|pyre)')
 
 _DIET_CS = {'vegetarian': 'vegetariánské', 'vegan': 'veganské', 'gluten_free': 'bezlepkové',
             'dairy_free': 'bezmléčné', 'high_protein': 'bílkovinové', 'low_carb': 'nízkosacharidové'}
@@ -75,6 +79,11 @@ def _is_side(recipe) -> bool:
         return True
     name = _plain(recipe.name_cs)
     return recipe.dish_role == '' and bool(_SIDE_NAME.search(name)) and not _NOT_SIDE.search(name)
+
+
+def _is_bbq_side(recipe) -> bool:
+    name = _plain(recipe.name_cs)
+    return _is_side(recipe) and bool(_BBQ_SIDE.search(name)) and not _NOT_BBQ_SIDE.search(name)
 
 
 def _plural_meals(n: int) -> str:
@@ -239,7 +248,7 @@ def _barbecue(picker: _Picker, slot: str, reading, everyone, partial, notes):
     if any(d['nearest'] and d['role'] == 'main' for d in dishes):
         notes.append('Na gril jsme nenašli dost receptů, některá jídla jsou nejbližší.')
     # Two sides or salads everyone can eat (so every diet tag applies).
-    sides = picker.candidates(slot, all_tags, keep=_is_side)
+    sides = picker.candidates(slot, all_tags, keep=_is_bbq_side)
     for i in range(2):
         chosen = picker.pick(sides, f'side:{i}')
         if chosen is None:

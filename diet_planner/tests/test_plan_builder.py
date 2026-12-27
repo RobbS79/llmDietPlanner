@@ -171,6 +171,15 @@ class BarbecueTest(TestCase):
         self.assertTrue(all('vegetarian' in d['dietary_tags'] for d in sides))  # everyone eats them
         self.assertEqual(meal['label'], 'Grilovačka')
 
+    def test_a_sauce_or_rice_side_is_not_a_barbecue_side(self):
+        from diet_planner.models import CuratedRecipe
+        CuratedRecipe.objects.filter(dish_role='side').delete()
+        for name in ('Rajská smetanová omáčka', 'Kokosová rýže'):
+            make_recipe(name_cs=name, meal_types=['dinner'], dish_role='side',
+                        dish_family=name[:5], ingredients=[TOMATO], dietary_tags=VEG)
+        sides = [d for d in self.bbq().meals[0]['dishes'] if d['role'] == 'side']
+        self.assertEqual([d['side_key'] for d in sides], ['brambory', 'chleb'])
+
     def test_kuře_na_paprice_is_not_barbecue_food(self):
         names = [d['name'] for d in self.bbq().meals[0]['dishes']]
         self.assertNotIn('Kuře na paprice', names)
