@@ -15,10 +15,11 @@ from diet_planner.services.request_reader import read_request
 VEGGIE_ONE = [{'tag': 'vegetarian', 'people': 1}]
 CASES = [
     ('Barbecue for 6 people, one of them is vegetarian',
-     {'occasion': 'barbecue', 'people': 6, 'diets': VEGGIE_ONE}),
+     {'kind': 'table', 'table_style': 'grill', 'people': 6, 'diets': VEGGIE_ONE}),
     ('Grilovačka pro 6 lidí, jeden z nich je vegetarián',
-     {'occasion': 'barbecue', 'people': 6, 'diets': VEGGIE_ONE}),
-    ('Dneska griluju a přijde pět lidí', {'occasion': 'barbecue', 'people': 6}),
+     {'kind': 'table', 'table_style': 'grill', 'people': 6, 'diets': VEGGIE_ONE}),
+    ('Dneska griluju a přijde pět lidí',
+     {'kind': 'table', 'label': 'Grilovačka', 'people': 6, 'host_included': True}),
     ('Večeře pro 6 lidí', {'meals': {'dinner': 1}, 'people': 6}),
     ('3 večeře pro 6 lidí', {'meals': {'dinner': 3}, 'people': 6}),
     ('Jsem máma, vařím pro děti a manžela, do 30 minut',
@@ -30,6 +31,23 @@ CASES = [
      {'meals': {'lunch': 1}, 'people': 4, 'allergies': ['nuts']}),
     ('Večeře pro dva, jsem alergický na kiwi',
      {'people': 2, 'unhandled_allergies': ['kiwi']}),
+    # Product decision 2026-12-27: three kinds of meal + honest "can't yet".
+    ('3 večeře pro 6, jeden vegetarián',
+     {'kind': 'normal', 'meals': {'dinner': 3}, 'people': 6, 'diets': VEGGIE_ONE}),
+    ('Grilovačka pro 6, jeden vegetarián',
+     {'kind': 'table', 'label': 'Grilovačka', 'table_style': 'grill', 'people': 6,
+      'diets': VEGGIE_ONE, 'max_time_minutes': None}),
+    ('Tapas pro 4',
+     {'kind': 'table', 'label': 'Tapas', 'table_style': 'small_plates', 'dishes': 6,
+      'people': 4, 'guessed': ['dishes']}),
+    ('Nedělní oběd pro rodinu',
+     {'kind': 'courses', 'label': 'Nedělní oběd', 'meals': {'lunch': 1}, 'people': 4,
+      'courses': ['soup', 'main', 'dessert'], 'guessed': ['courses', 'people']}),
+    ('Raclette pro 8',
+     {'kind': 'unsupported',
+      'unsupported_message': 'Raclette zatím neumíme. Můžeme k němu navrhnout saláty a přílohy.'}),
+    ('Vánoční cukroví',
+     {'kind': 'unsupported', 'unsupported_message': 'Cukroví zatím neumíme.'}),
 ]
 
 

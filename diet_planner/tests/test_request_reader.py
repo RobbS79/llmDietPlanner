@@ -16,20 +16,22 @@ def read(prompt, **answer):
 class RequestReaderTest(SimpleTestCase):
     def test_barbecue_with_one_vegetarian(self):
         r = read('Barbecue for 6 people, one of them is vegetarian',
-                 occasion='barbecue', people=6, people_are_guests=False,
-                 diets=[{'tag': 'vegetarian', 'people': 1}])
-        self.assertEqual((r.occasion, r.people, r.meals), ('barbecue', 6, {'dinner': 1}))
+                 kind='table', label='Barbecue', table_style='grill', people=6,
+                 people_are_guests=False, diets=[{'tag': 'vegetarian', 'people': 1}])
+        self.assertEqual((r.kind, r.table_style, r.people, r.meals), ('table', 'grill', 6, {'dinner': 1}))
         self.assertEqual([(d.tag, d.people) for d in r.diets], [('vegetarian', 1)])
         self.assertIsNone(r.max_time_minutes)
         self.assertEqual(r.guessed, set())
 
     def test_guests_do_not_include_the_host(self):
         r = read('Dneska griluju a přijde pět lidí',
-                 occasion='barbecue', people=5, people_are_guests=True)
+                 kind='table', label='Grilovačka', table_style='grill', people=5,
+                 people_are_guests=True)
         self.assertEqual(r.people, 6)
+        self.assertTrue(r.host_included)
 
     def test_an_occasion_is_one_meal_even_if_the_model_counts_people(self):
-        r = read('Griluju pro 6', occasion='barbecue', people=6, meals={'lunch': 6})
+        r = read('Griluju pro 6', kind='table', table_style='grill', people=6, meals={'lunch': 6})
         self.assertEqual(r.meals, {'lunch': 1})
 
     def test_meals_and_people_are_separate(self):
@@ -95,6 +97,82 @@ class AllergyTest(SimpleTestCase):
 
     def test_disliking_fish_is_not_an_allergy(self):
         self.assertEqual(read('4 večeře, bez ryb', meals={'dinner': 4}).allergies, set())
+
+
+class MealKindTest(SimpleTestCase):
+    """The three kinds of meal (product decision 2026-12-27), never asked."""
+
+    def test_normal_meals_by_default(self):
+        r = read('3 večeře pro 6 lidí', meals={'dinner': 3}, people=6)
+        self.assertEqual((r.kind, r.label, r.dishes, r.courses), ('normal', None, None, []))
+        self.assertFalse(r.host_included)
+
+    def test_unknown_kind_is_normal(self):
+        self.assertEqual(read('Večeře pro 2', kind='banquet', people=2).kind, 'normal')
+
+    def test_tapas_is_a_shared_table_of_six_small_dishes_by_guess(self):
+        r = read('Tapas pro 4', kind='table', label='Tapas', table_style='small_plates', people=4)
+        self.assertEqual((r.kind, r.label, r.table_style), ('table', 'Tapas', 'small_plates'))
+        self.assertEqual((r.dishes, r.meals, r.people), (6, {'dinner': 1}, 4))
+        self.assertIn('dishes', r.guessed)
+        self.assertIsNone(r.max_time_minutes)  # nobody times a shared table
+        self.assertNotIn('max_time_minutes', r.guessed)
+
+    def test_stated_number_of_dishes_wins(self):
+        r = read('Tapas pro 4, 8 druhů', kind='table', label='Tapas',
+                 table_style='small_plates', people=4, dishes=8)
+        self.assertEqual(r.dishes, 8)
+        self.assertNotIn('dishes', r.guessed)
+
+    def test_barbecue_leaves_the_dish_count_to_the_plan(self):
+        r = read('Grilovačka pro 6', kind='table', label='Grilovačka', table_style='grill', people=6)
+        self.assertIsNone(r.dishes)
+        self.assertNotIn('dishes', r.guessed)
+
+    def test_sunday_lunch_guesses_soup_main_and_dessert(self):
+        r = read('Nedělní oběd pro rodinu', kind='courses', label='Nedělní oběd', family=True,
+                 meal_kinds=['lunch'])
+        self.assertEqual((r.kind, r.label, r.meals), ('courses', 'Nedělní oběd', {'lunch': 1}))
+        self.assertEqual(r.courses, ['soup', 'main', 'dessert'])
+        self.assertEqual(r.people, 4)
+        self.assertEqual(r.guessed, {'courses', 'people'})
+        self.assertIsNone(r.max_time_minutes)
+
+    def test_named_courses_are_kept_in_serving_order(self):
+        r = read('Oběd: hlavní jídlo a polévka', kind='courses', label='Oběd',
+                 courses=['main', 'soup', 'main', 'cocktail'], meal_kinds=['lunch'])
+        self.assertEqual(r.courses, ['soup', 'main'])
+        self.assertNotIn('courses', r.guessed)
+
+    def test_raclette_is_honestly_not_supported(self):
+        r = read('Raclette pro 8', kind='unsupported', label='Raclette',
+                 unsupported_reason='tabletop', people=8)
+        self.assertEqual((r.kind, r.meals, r.guessed), ('unsupported', {}, set()))
+        self.assertEqual(r.unsupported_message(),
+                         'Raclette zatím neumíme. Můžeme k němu navrhnout saláty a přílohy.')
+
+    def test_christmas_cookies_are_honestly_not_supported(self):
+        r = read('Vánoční cukroví', kind='unsupported', label='Cukroví', unsupported_reason='baking')
+        self.assertEqual(r.unsupported_message(), 'Cukroví zatím neumíme.')
+
+    def test_unsupported_without_label_still_says_so(self):
+        r = read('Fondue', kind='unsupported')
+        self.assertEqual(r.unsupported_message(), 'Tohle zatím neumíme.')
+
+    def test_supported_requests_have_no_message(self):
+        self.assertIsNone(read('3 večeře', meals={'dinner': 3}).unsupported_message())
+
+    def test_label_is_trimmed_and_capitalised(self):
+        r = read('tapas', kind='table', label='  tapas večer ', table_style='small_plates')
+        self.assertEqual(r.label, 'Tapas večer')
+
+    def test_to_dict_carries_the_new_fields(self):
+        d = read('Tapas pro 4', kind='table', label='Tapas', table_style='small_plates',
+                 people=3, people_are_guests=True).to_dict()
+        self.assertEqual({k: d[k] for k in ('kind', 'label', 'table_style', 'dishes', 'courses',
+                                            'host_included', 'unsupported_message')},
+                         {'kind': 'table', 'label': 'Tapas', 'table_style': 'small_plates', 'dishes': 6,
+                          'courses': [], 'host_included': True, 'unsupported_message': None})
 
 
 class CurrentPlanFlowTest(SimpleTestCase):
