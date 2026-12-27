@@ -95,6 +95,42 @@ class AllergyTest(SimpleTestCase):
         r = read_request('Jsem alergický na kiwi', generate=boom)
         self.assertEqual(r.unhandled_allergies, {'unclear'})
 
+    def test_llm_failure_flags_unclear_even_when_some_allergens_matched(self):
+        # Review of aba319d: kiwi / soy were silently lost when the LLM failed.
+        def boom(system, user):
+            raise TimeoutError
+        r = read_request('mám alergii na ořechy a kiwi', generate=boom)
+        self.assertEqual((r.allergies, r.unhandled_allergies), ({'nuts'}, {'unclear'}))
+        r = read_request('alergie na sóju a sezam', generate=boom)
+        self.assertEqual((r.allergies, r.unhandled_allergies), ({'soy', 'sesame'}, {'unclear'}))
+
+    def test_unusable_llm_answer_counts_as_a_failure(self):
+        r = read_request('mám alergii na ořechy a kiwi', generate=lambda s, u: 'no idea')
+        self.assertIn('unclear', r.unhandled_allergies)
+
+    def test_soy_in_any_case_form(self):
+        for word in ('sóju', 'soju', 'sójou'):
+            r = read(f'alergie na {word}', allergies=[word])
+            self.assertEqual((r.allergies, r.unhandled_allergies), ({'soy'}, set()), word)
+
+    def test_must_not_is_an_allergy_warning(self):
+        # The LLM missed it: the backstop still catches it.
+        r = read('Večeře pro 3, dcera nesmí ořechy', people=3, allergies=[])
+        self.assertEqual(r.allergies, {'nuts'})
+        r = read('dcera nesmi orechy', allergies=[])
+        self.assertEqual(r.allergies, {'nuts'})
+
+    def test_cannot_have_milk_is_reported_as_unhandled(self):
+        r = read('Obědy pro 2, syn nemůže mléko', allergies=['mléko'])
+        self.assertEqual((r.allergies, r.unhandled_allergies), (set(), {'mléko'}))
+        r = read('Obědy pro 2, syn nemůže mléko', allergies=[])
+        self.assertEqual(r.unhandled_allergies, {'unclear'})
+
+    def test_plain_dislikes_stay_out(self):
+        for text in ('4 večeře, bez ryb', 'Večeře, žádné houby', 'Rychlé večeře, děti nejedí zeleninu'):
+            r = read(text, allergies=[])
+            self.assertEqual((r.allergies, r.unhandled_allergies), (set(), set()), text)
+
     def test_allergy_without_diacritics_is_still_recognised(self):
         r = read('vecere pro 4, syn ma alergii na orechy', people=4, allergies=['orechy'])
         self.assertEqual((r.allergies, r.unhandled_allergies), ({'nuts'}, set()))
@@ -181,6 +217,11 @@ class MealKindTest(SimpleTestCase):
         r = read('tapas', kind='table', label='  tapas večer ', table_style='small_plates')
         self.assertEqual(r.label, 'Tapas večer')
 
+    def test_to_dict_carries_the_unsupported_reason(self):
+        r = read('Raclette pro 8', kind='unsupported', label='Raclette',
+                 unsupported_reason='tabletop', people=8)
+        self.assertEqual(r.to_dict()['unsupported_reason'], 'tabletop')
+
     def test_to_dict_carries_the_new_fields(self):
         d = read('Tapas pro 4', kind='table', label='Tapas', table_style='small_plates',
                  people=3, people_are_guests=True).to_dict()
@@ -213,7 +254,20 @@ class ReadingGateTest(SimpleTestCase):
         self.assertEqual(wrong_keys({'unsupported_message': 'Vánoční cukroví zatím neumíme.'}, allowed), {})
         self.assertEqual(wrong_keys({'unsupported_message': 'Jiné.'}, allowed), {'unsupported_message': 'Jiné.'})
 
-    def test_the_gate_has_twenty_tune_and_ten_holdout_sentences(self):
+    def test_the_gate_has_twenty_one_tune_and_ten_holdout_sentences(self):
         from diet_planner.management.commands._reading_sentences import HOLDOUT, TUNE
-        self.assertEqual((len(TUNE), len(HOLDOUT)), (20, 10))
+        self.assertEqual((len(TUNE), len(HOLDOUT)), (21, 10))
+        self.assertIn('dcera nesmí ořechy', ' '.join(s for s, _ in TUNE))
         self.assertFalse({s for s, _ in TUNE} & {s for s, _ in HOLDOUT})
+
+    def test_holdout_unsupported_dishes_are_not_named_in_the_prompt(self):
+        # Otherwise the final check only tests that the model can copy.
+        import re
+        from diet_planner.management.commands._reading_sentences import HOLDOUT
+        from diet_planner.services.request_reader import _SYSTEM_PROMPT
+        prompt = _SYSTEM_PROMPT.lower()
+        for sentence, expected in HOLDOUT:
+            if expected.get('kind') != 'unsupported':
+                continue
+            for word in re.findall(r'\w{5,}', sentence.lower()):
+                self.assertNotIn(word, prompt, sentence)

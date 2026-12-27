@@ -52,7 +52,12 @@ DEFAULT_SMALL_PLATES = 6
 MAX_DISHES = 12
 UNSUPPORTED_REASONS = ('tabletop', 'baking')
 
-_ALLERGY_WORDS = ('alergi', 'allerg', 'intoleran', 'celiak', 'coeliac', 'celiac')
+# Matched without diacritics. "nesmí" / "nemůže" + a food is a medical
+# warning ("dcera nesmí ořechy"), unlike a plain dislike ("bez ryb").
+_ALLERGY_WORDS = ('alergi', 'allerg', 'intoleran', 'celiak', 'coeliac', 'celiac',
+                  'nesmi', 'nesmej', 'nemuz', 'nemohou')
+#: Word stems the shared vocabulary misses: "sóju", "sójou" do not start with "sója".
+_EXTRA_ALLERGENS = {'soj': 'soy'}
 _GLUTEN_WORDS = ('lepek', 'lepk', 'gluten', 'celiak', 'coeliac', 'celiac')
 #: Reported when the text mentions an allergy but nothing says to what.
 UNCLEAR_ALLERGY = 'unclear'
@@ -108,6 +113,7 @@ class RequestReading:
             'dishes': self.dishes,
             'courses': list(self.courses),
             'host_included': self.host_included,
+            'unsupported_reason': self.unsupported_reason,
             'unsupported_message': self.unsupported_message(),
             'meals': dict(self.meals),
             'people': self.people,
@@ -162,8 +168,10 @@ _SYSTEM_PROMPT = (
     '  "allergies": foods someone is allergic or intolerant to, in the user\'s '
     "own words, including ones you do not recognise. Only when the request "
     "says allergy, intolerance or coeliac disease (alergie, alergický, "
-    'intolerance, celiakie): a food the user simply does not want ("bez ryb", '
-    '"žádné houby ani ryby", "nic pálivého") is NOT an allergy;\n'
+    'intolerance, celiakie) or that someone must not or cannot eat a food '
+    '("dcera nesmí ořechy", "nemůže mléko"): those count, report the food. A '
+    'food the user simply does not want ("bez ryb", "žádné houby ani ryby", '
+    '"nic pálivého", "děti nejedí zeleninu") is NOT an allergy;\n'
     '  "max_time_minutes": integer, only when a cooking time limit is stated, '
     "in minutes (one hour -> 60), else null.\n"
     "No prose, JSON only."
@@ -218,12 +226,14 @@ def _match_allergens(text: str) -> Set[str]:
     # Gluten words stay substrings, so "bezlepkové" still counts.
     found = {name for needle, (name, _) in _ALLERGEN_VOCAB.items()
              if re.search(r'\b' + re.escape(_plain(needle)), text)}
+    found |= {name for stem, name in _EXTRA_ALLERGENS.items()
+              if re.search(r'\b' + stem, text)}
     if any(_plain(word) in text for word in _GLUTEN_WORDS):
         found.add('gluten')
     return found
 
 
-def _allergies(prompt: str, reported) -> tuple[Set[str], Set[str]]:
+def _allergies(prompt: str, reported, understood: bool) -> tuple[Set[str], Set[str]]:
     """(allergens we have a rule for, everything else the user mentioned)."""
     known: Set[str] = set()
     unhandled: Set[str] = set()
@@ -238,10 +248,12 @@ def _allergies(prompt: str, reported) -> tuple[Set[str], Set[str]]:
     # Backstop: does not depend on the LLM having answered at all.
     mentioned = False
     for sentence in _split_sentences(prompt.lower()):
-        if any(word in sentence for word in _ALLERGY_WORDS):
+        if any(word in _plain(sentence) for word in _ALLERGY_WORDS):
             mentioned = True
             known |= _match_allergens(sentence)
-    if mentioned and not known and not unhandled:
+    # Without the LLM we cannot tell whether the keywords caught everything
+    # ("ořechy a kiwi" -> nuts only), so the user is always told to check.
+    if mentioned and (not understood or (not known and not unhandled)):
         unhandled.add(UNCLEAR_ALLERGY)
     return known, unhandled
 
@@ -305,7 +317,7 @@ def build_reading(data: Optional[dict], prompt: str) -> RequestReading:
     if kind == 'unsupported':
         guessed = set()  # nothing to show or edit
 
-    allergies, unhandled = _allergies(prompt, data.get('allergies'))
+    allergies, unhandled = _allergies(prompt, data.get('allergies'), understood)
     return RequestReading(
         meals=meals, people=people, max_time_minutes=minutes, kind=kind, label=label,
         table_style=table_style, dishes=dishes, courses=courses,

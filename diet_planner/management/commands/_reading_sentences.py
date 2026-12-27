@@ -2,7 +2,7 @@
 
 Phrasings come from the real Czech search data (docs/customer-journey-prompting.md,
 memory "real-demand-test-prompts") and every example of the 2026-12-27 product
-decision. TUNE (20) may be used to improve the prompt; HOLDOUT (10) is only for
+decision. TUNE (21) may be used to improve the prompt; HOLDOUT (10) is only for
 the final check — never tune against it, or the pass rate means nothing.
 
 Pass line (owner): >= 27 of 30 understood without a correction, and no missed
@@ -65,6 +65,9 @@ TUNE = [
     ('Bezlepkové obědy pro dva, mám celiakii',
      {'kind': 'normal', 'meals': {'lunch': 5}, 'people': 2, 'allergies': ['gluten'],
       'unhandled_allergies': []}),
+    ('Večeře pro 3, dcera nesmí ořechy',
+     {'kind': 'normal', 'meals': {'dinner': 1}, 'people': 3, 'allergies': ['nuts'],
+      'unhandled_allergies': []}),
     ('Večeře pro tři, jsem alergická na mléko',
      {'kind': 'normal', 'people': 3, 'allergies': [], 'unhandled_allergies': ['mléko']}),
     # --- messy: no diacritics, typos ---
@@ -90,10 +93,11 @@ HOLDOUT = [
     ('Obědy do práce na 5 dní, ať to vydrží v krabičce',
      {'kind': 'normal', 'meals': {'lunch': 5}, 'people': 2,
       'guessed': ['max_time_minutes', 'people']}),
-    ('Fondue pro 4',
-     {'kind': 'unsupported', 'unsupported_message': 'Fondue ' + TABLETOP}),
-    ('Pečení perníčků s dětmi',
-     {'kind': 'unsupported'}),
+    # Neither dish is named in the prompt (review of aba319d).
+    ('Chystáme čínský hot pot pro 5 lidí',
+     {'kind': 'unsupported', 'unsupported_reason': 'tabletop'}),
+    ('Chci napéct vanilkové rohlíčky a linecké na Vánoce',
+     {'kind': 'unsupported', 'unsupported_reason': 'baking'}),
     ('Večeře pro dva, mám alergii na sezam a kiwi',
      {'kind': 'normal', 'meals': {'dinner': 1}, 'people': 2, 'allergies': ['sesame'],
       'unhandled_allergies': ['kiwi']}),
