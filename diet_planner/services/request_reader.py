@@ -20,6 +20,7 @@ import unicodedata
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional, Set
 
+from diet_planner.services.allergens import allergy_notes
 from diet_planner.services.meal_locator import POOL_SLOTS
 from diet_planner.services.prompt_facets import (
     ENFORCEABLE_DIETARY_TAGS,
@@ -121,6 +122,7 @@ class RequestReading:
             'diets': [{'tag': d.tag, 'people': d.people} for d in self.diets],
             'allergies': sorted(self.allergies),
             'unhandled_allergies': sorted(self.unhandled_allergies),
+            'allergy_notes': allergy_notes(self.allergies, self.unhandled_allergies),
             'guessed': sorted(self.guessed),
             'understood': self.understood,
         }
@@ -256,6 +258,13 @@ def _allergies(prompt: str, reported, understood: bool) -> tuple[Set[str], Set[s
     if mentioned and (not understood or (not known and not unhandled)):
         unhandled.add(UNCLEAR_ALLERGY)
     return known, unhandled
+
+
+def allergens_in_text(text: str) -> Set[str]:
+    """The keyword backstop alone: recognised allergens a text mentions as an
+    allergy ("alergie na ořechy", "dcera nesmí ořechy"). No LLM involved."""
+    known, _ = _allergies(text or '', None, True)
+    return known
 
 
 def build_reading(data: Optional[dict], prompt: str) -> RequestReading:

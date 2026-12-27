@@ -26,6 +26,7 @@ except ImportError:  # pragma: no cover — billiard ships with celery
         """Stand-in so the re-raise clause stays valid without billiard."""
 
 from diet_planner.models import CuratedRecipe
+from diet_planner.services.allergens import allergens_for_goal, meal_allergens
 from diet_planner.services.meal_locator import MAIN_SLOTS, POOL_SLOTS, pool_identifier
 from diet_planner.services.nutrition_lookups import nutrition_table
 from diet_planner.services.prompt_facets import extract_prompt_facets
@@ -155,11 +156,12 @@ def _protocol_prompt(goal: Any) -> str:
 
 
 def _render_curated(recipe: CuratedRecipe, slot: str, index: int, goal_id: Any,
-                    required_tags, gaps: List[Dict[str, Any]], table) -> Dict[str, Any]:
+                    required_tags, gaps: List[Dict[str, Any]], table, *,
+                    allergens) -> Dict[str, Any]:
     """Step 3 for one position: curated recipe -> positioned meal dict."""
     meal, side_gap = render_curated_meal(
         recipe, target_kcal=_SLOT_DEFAULT_KCAL.get(slot), required_tags=required_tags,
-        table=table)
+        allergens=allergens, table=table)
     if side_gap:
         gaps.append({'slot': slot, 'index': index, 'reason': side_gap,
                      'required_tags': sorted(required_tags), 'unmatched_wanted': []})
@@ -181,6 +183,7 @@ def build_meal_pool(goal: Any, *, llm: Any = None,
     )
     store_derived_dietary_tags(goal, getattr(facets, 'dietary', set()))
     required_tags = required_tags_for_goal(goal)
+    allergens = allergens_for_goal(goal)
     counts = pool_counts(goal)
     goal_id = getattr(goal, 'id', None) or getattr(goal, 'pk', 0)
 
@@ -201,7 +204,8 @@ def build_meal_pool(goal: Any, *, llm: Any = None,
     table = nutrition_table()  # once per pool: sides + gap-fill meals
     for entry in selection['meals']:
         slot, index, recipe = entry['slot'], entry['index'], entry['recipe']
-        meals.append(_render_curated(recipe, slot, index, goal_id, required_tags, gaps, table))
+        meals.append(_render_curated(recipe, slot, index, goal_id, required_tags, gaps, table,
+                                     allergens=allergens))
         served_ids.add(recipe.id)
 
     # Gap fill: every requested position with no curated meal. Bounded by a
@@ -273,6 +277,15 @@ def build_meal_pool(goal: Any, *, llm: Any = None,
                 consecutive_failures += 1
                 continue
             consecutive_failures = 0
+            # Gemini was told the exclusions, but a written meal is checked
+            # against the same allergen rules as the corpus. A hit is a
+            # shortfall: never serve it, never relax the allergy.
+            hit = meal_allergens(meal) & allergens
+            if hit:
+                logger.warning("Pool gap goal=%s %s: generated meal contains %s — shortfall",
+                               goal_id, key, sorted(hit))
+                _short(slot, index, 'allergen')
+                continue
             meal.setdefault('servings', 1)
             meal.update({'source': 'generated', 'slot': slot, 'index': index,
                          'meal_identifier': pool_identifier(goal_id, slot, index)})
@@ -296,7 +309,8 @@ def build_meal_pool(goal: Any, *, llm: Any = None,
                 recipe = by_pos.get((slot, index))
                 if recipe is None or recipe.id in served_ids:
                     continue
-                meal = _render_curated(recipe, slot, index, goal_id, required_tags, gaps, table)
+                meal = _render_curated(recipe, slot, index, goal_id, required_tags, gaps, table,
+                                       allergens=allergens)
                 meal['source'] = 'curated'
                 meal['fallback'] = 'prompt_blind'
                 meals.append(meal)

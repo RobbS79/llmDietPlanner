@@ -62,7 +62,9 @@ from .services.meal_locator import (
     iter_plan_meals, locate_meal, parse_meal_identifier, plan_meals_field, set_meal,
 )
 from .services.prompt_facets import PromptFacets, extract_prompt_facets
+from .services.allergens import allergens_for_goal, is_safe
 from .services.refine_agent import run_refine_turn
+from .services.request_reader import allergens_in_text
 from .services.refine_chat import clamp_messages, refine_conversation
 from .tasks import generate_meal_pool_task, process_protocol_pdf_task
 from llm_diet_planner_project.celery_compat import AsyncResult, is_celery_available
@@ -625,6 +627,12 @@ def _plan_swap_state(plan, current_id):
     return pool, used_recipe_ids, used_cuisines, used_families
 
 
+def _chat_allergens(messages) -> set:
+    """Allergens the user stated in the refine chat (their own lines only)."""
+    said = ' '.join(m['text'] for m in messages if m.get('role') == 'user')
+    return allergens_in_text(said) if said else set()
+
+
 def _eligible_with_family_relax(slot, required_tags, *, pool, exclude_ids, facets, used_families, **kw):
     """Corpus candidates for a swap: exclude families already in the plan, and
     only when that leaves nothing fall back to ignoring families (a repeat
@@ -652,7 +660,7 @@ def _commit_slot_swap(*, goal, plan, ref, meal_identifier, chosen, user, table=N
         old_cal = (old.get('nutritional_info') or {}).get('calories') if isinstance(old, dict) else None
         new_meal, _ = render_curated_meal(
             chosen, target_kcal=old_cal, required_tags=required_tags_for_goal(goal),
-            table=table)
+            allergens=allergens_for_goal(goal), table=table)
         if not set_meal(plan, ref, new_meal):
             raise ValueError(f"meal position {meal_identifier} vanished during swap")
         # Pool writes stamp the canonical identifier; keep the caller's string
@@ -691,6 +699,7 @@ class RecipeReplaceView(APIView):
 
         goal, plan = ctx.goal, ctx.plan
         required_tags = required_tags_for_goal(goal)
+        allergens = allergens_for_goal(goal)
         current_id = ctx.current_meal.get('curated_recipe_id')
         exclude_ids = {current_id} if current_id else set()
         pool, used_recipe_ids, used_cuisines, used_families = _plan_swap_state(plan, current_id)
@@ -724,7 +733,7 @@ class RecipeReplaceView(APIView):
         def pick(active_facets):
             candidates = _eligible_with_family_relax(
                 ctx.meal_type, required_tags, pool=pool, exclude_ids=exclude_ids, facets=active_facets,
-                used_families=used_families,
+                used_families=used_families, allergens=allergens,
             )
             if not candidates:
                 return None
@@ -853,7 +862,7 @@ def _card_calories(meal: Dict[str, Any]):
 
 
 def _candidate_payload(recipe, facets, target_calories=None, *, required_tags=frozenset(),
-                       table=None) -> dict:
+                       allergens, table=None) -> dict:
     """Card-sized preview of a candidate. Rendered from render_curated_meal so
     the fields match exactly what an accepted swap would write — which means
     portioning to the slot (main + příloha) the same way `_commit_slot_swap`
@@ -861,7 +870,7 @@ def _candidate_payload(recipe, facets, target_calories=None, *, required_tags=fr
     covers base_servings) and then accepting it commits a different, correctly
     portioned number."""
     meal, _ = render_curated_meal(recipe, target_kcal=target_calories, required_tags=required_tags,
-                                  table=table)
+                                  allergens=allergens, table=table)
     return {
         'curated_recipe_id': recipe.id,
         'name': meal['name'],
@@ -890,14 +899,18 @@ class RecipeRefineView(APIView):
         required_tags = required_tags_for_goal(goal)
         current_id = ctx.current_meal.get('curated_recipe_id')
         pool, used_recipe_ids, used_cuisines, used_families = _plan_swap_state(ctx.plan, current_id)
+        messages = clamp_messages(request.data.get('messages'))
+        # An allergy said in the chat ("dcera nesmí ořechy") binds like one in
+        # the plan prompt, for the preview AND the accept.
+        allergens = allergens_for_goal(goal) | _chat_allergens(messages)
 
         if request.data.get('accept') is not None:
             return self._accept(
                 request, ctx=ctx, meal_identifier=meal_identifier,
                 required_tags=required_tags, current_id=current_id, pool=pool,
+                allergens=allergens,
             )
 
-        messages = clamp_messages(request.data.get('messages'))
         rejected = {
             int(i) for i in (request.data.get('rejected_ids') or [])
             if isinstance(i, int) or (isinstance(i, str) and i.isdigit() and len(i) <= 18)
@@ -924,6 +937,7 @@ class RecipeRefineView(APIView):
                     messages=messages,
                     time_budget=time_budget,
                     exclude_families=used_families,
+                    allergens=allergens,
                 )
                 # One table load for every card in this response (sides need it).
                 table = nutrition_table()
@@ -933,12 +947,13 @@ class RecipeRefineView(APIView):
                         "reply_text": turn.reply_text,
                         "candidate": (
                             _candidate_payload(turn.candidate, None, slot_calories,
-                                               required_tags=required_tags, table=table)
+                                               required_tags=required_tags,
+                                               allergens=allergens, table=table)
                             if turn.candidate else None
                         ),
                         "alternatives": [
                             _candidate_payload(r, None, slot_calories, required_tags=required_tags,
-                                               table=table)
+                                               allergens=allergens, table=table)
                             for r in turn.alternatives
                         ],
                         "research_job_id": turn.research_job_id,
@@ -976,7 +991,7 @@ class RecipeRefineView(APIView):
         def pick(active_facets):
             candidates = _eligible_with_family_relax(
                 ctx.meal_type, required_tags, pool=pool, exclude_ids=exclude_ids, facets=active_facets,
-                used_families=used_families,
+                used_families=used_families, allergens=allergens,
             )
             if not candidates:
                 return None
@@ -1007,13 +1022,13 @@ class RecipeRefineView(APIView):
             "status": "success",
             "data": {
                 "candidate": _candidate_payload(chosen, facets, slot_calories,
-                                                required_tags=required_tags),
+                                                required_tags=required_tags, allergens=allergens),
                 "question": question,
                 "hint_matched": hint_matched,
             },
         }, status=200)
 
-    def _accept(self, request, *, ctx, meal_identifier, required_tags, current_id, pool):
+    def _accept(self, request, *, ctx, meal_identifier, required_tags, current_id, pool, allergens):
         try:
             accept_id = int(request.data.get('accept'))
         except (TypeError, ValueError):
@@ -1027,6 +1042,7 @@ class RecipeRefineView(APIView):
         exclude_ids = {current_id} if current_id else set()
         candidates = eligible_recipes_for_slot(
             ctx.meal_type, required_tags, pool=pool, exclude_ids=exclude_ids, facets=None,
+            allergens=allergens,
         )
         # Spec 2026-07-27 decision 1: the requester's own chat_web drafts are
         # acceptable without full catalog mapping (their unmapped ingredients
@@ -1038,7 +1054,7 @@ class RecipeRefineView(APIView):
         ))
         candidates += eligible_recipes_for_slot(
             ctx.meal_type, required_tags, pool=own_drafts, exclude_ids=exclude_ids,
-            facets=None, enforce_mapping=False,
+            facets=None, enforce_mapping=False, allergens=allergens,
         )
         chosen = next((r for r in candidates if r.id == accept_id), None)
         if chosen is None:
@@ -1076,11 +1092,14 @@ class RecipeResearchJobView(APIView):
             # Portion to the slot this job was started from, so the research
             # card reads the same as every other candidate card.
             ctx, err = _locate_plan_slot(request.user, job.meal_identifier)
-            candidate = _candidate_payload(
-                job.result_recipe, None,
-                _slot_calories(ctx.current_meal) if not err else None,
-                required_tags=required_tags_for_goal(ctx.goal) if not err else frozenset(),
-            )
+            allergens = allergens_for_goal(ctx.goal) if not err else set()
+            if is_safe(job.result_recipe, allergens):
+                candidate = _candidate_payload(
+                    job.result_recipe, None,
+                    _slot_calories(ctx.current_meal) if not err else None,
+                    required_tags=required_tags_for_goal(ctx.goal) if not err else frozenset(),
+                    allergens=allergens,
+                )
         return Response({
             "status": "success",
             "data": {

@@ -126,6 +126,12 @@ class AllergyTest(SimpleTestCase):
         r = read('Obědy pro 2, syn nemůže mléko', allergies=[])
         self.assertEqual(r.unhandled_allergies, {'unclear'})
 
+    def test_reading_carries_the_allergy_lines_for_the_screen(self):
+        r = read('Večeře, mám alergii na ořechy a kiwi', allergies=['ořechy', 'kiwi'])
+        self.assertEqual(r.to_dict()['allergy_notes'], [
+            'Hlídáme: ořechy. Přesto zkontroluj složení.',
+            'Alergii na kiwi neumíme ohlídat. Zkontroluj prosím suroviny u každého receptu.'])
+
     def test_plain_dislikes_stay_out(self):
         for text in ('4 večeře, bez ryb', 'Večeře, žádné houby', 'Rychlé večeře, děti nejedí zeleninu'):
             r = read(text, allergies=[])

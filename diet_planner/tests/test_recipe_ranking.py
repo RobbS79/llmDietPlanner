@@ -117,7 +117,7 @@ class RankNotGateTest(SeededTestCase):
         salad = _recipe('salat', ['cucumber'])
         facets = PromptFacets(wanted_ingredients={'maso'})
         self.assertTrue(recipe_matches_facets(salad, facets))
-        eligible = eligible_recipes_for_slot('lunch', set(), facets=facets)
+        eligible = eligible_recipes_for_slot('lunch', set(), facets=facets, allergens=())
         self.assertIn(salad.id, {r.id for r in eligible})
 
     def test_avoided_ingredients_still_gate(self):
@@ -153,7 +153,7 @@ class TimeGateTest(SeededTestCase):
         _recipe('pomaly', ['chicken-breast'], prep_time=15, cook_time=40)
         _recipe('bez-casu', ['chicken-breast'], prep_time=None, cook_time=None)
         facets = PromptFacets(max_time_minutes=30)
-        slugs = {r.slug for r in eligible_recipes_for_slot('lunch', set(), facets=facets)}
+        slugs = {r.slug for r in eligible_recipes_for_slot('lunch', set(), facets=facets, allergens=())}
         self.assertEqual(slugs, {'rychly', 'bez-casu'})  # unknown time passes
 
 

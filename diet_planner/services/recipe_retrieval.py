@@ -37,7 +37,7 @@ import math
 import random
 import re
 from collections import Counter
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Set
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set
 
 from django.conf import settings
 
@@ -45,6 +45,7 @@ from diet_planner.models import CanonicalIngredient, CuratedRecipe, DietaryGoal
 from diet_planner.models.catalog import Availability
 from diet_planner.services.canonical_lookup import czech_stems, fold_diacritics, resolve_canonical
 from diet_planner.services.nutrition_lookups import nutrition_table
+from diet_planner.services.allergens import allergens_for_goal, is_safe
 from diet_planner.services.priloha import Side, pick_side, side_ingredient, side_meta, side_nutrition
 from diet_planner.services.prompt_facets import (
     ENFORCEABLE_DIETARY_TAGS,
@@ -413,8 +414,13 @@ def eligible_recipes_for_slot(
     enforce_mapping: bool = True,
     enforce_roles: bool = True,
     exclude_families: Optional[Set[str]] = None,
+    allergens: Iterable[str],
 ) -> List[CuratedRecipe]:
     """Recipes that pass the HARD GATE for one slot (incl. prompt facets).
+
+    `allergens` is REQUIRED (no default): every caller must say what the goal
+    may not contain — see `allergens.allergens_for_goal`. Allergens are never
+    relaxed by any of the flags below.
 
     `enforce_mapping=False` relaxes ONLY the catalog-mapping gate — used for a
     user's own chat_web drafts (spec 2026-07-27, decision 1).
@@ -423,7 +429,8 @@ def eligible_recipes_for_slot(
     `exclude_families` drops every recipe whose `dish_family` is in the set
     (plan-wide dedupe: lečo at lunch means no lečo at dinner). An empty family
     is never excluded — untagged rows must keep flowing.
-    All other gates (slot, dietary, facets) always apply."""
+    All other gates (slot, dietary, allergens, facets) always apply."""
+    allergens = set(allergens or ())
     meal_type = _SLOT_TO_MEAL_TYPE.get(slot, slot)
     candidates = pool if pool is not None else published_pool(status)
     exclude_ids = exclude_ids or set()
@@ -447,6 +454,8 @@ def eligible_recipes_for_slot(
         # unpublish_unshoppable this is belt-and-braces for published rows, but
         # it still covers the enforce_mapping=False chat-draft path.
         if r.shopping_difficulty == Availability.SPECIALTY:
+            continue
+        if allergens and not is_safe(r, allergens):
             continue
         if facets is not None and not recipe_matches_facets(r, facets):
             continue
@@ -676,6 +685,7 @@ def select_recipes_for_pool(
     per reason, never the raw length.
     """
     required_tags = required_tags_for_goal(goal)
+    allergens = allergens_for_goal(goal)
     counts = pool_counts(goal)
     pool = published_pool(status)
     goal_seed = getattr(goal, 'pk', None) or getattr(goal, 'id', None) or 0
@@ -693,7 +703,8 @@ def select_recipes_for_pool(
     pool_by_id = {r.id: r for r in pool}
     pinned = [pool_by_id[pid] for pid in (getattr(goal, 'pinned_recipe_ids', None) or [])
               if pid in pool_by_id
-              and required_tags.issubset(set(pool_by_id[pid].dietary_tags or []))]
+              and required_tags.issubset(set(pool_by_id[pid].dietary_tags or []))
+              and is_safe(pool_by_id[pid], allergens)]
 
     def record_gap(slot: str, index: int, reason: str) -> None:
         gap = {
@@ -730,17 +741,19 @@ def select_recipes_for_pool(
             # so score_recipe's -100 repeat branch never fires here.
             candidates = eligible_recipes_for_slot(
                 slot, required_tags, pool=pool, facets=facets,
-                exclude_ids=used_recipe_ids, exclude_families=used_families)
+                exclude_ids=used_recipe_ids, exclude_families=used_families,
+                allergens=allergens)
             if not candidates and used_families:
                 candidates = eligible_recipes_for_slot(
-                    slot, required_tags, pool=pool, facets=facets, exclude_ids=used_recipe_ids)
+                    slot, required_tags, pool=pool, facets=facets, exclude_ids=used_recipe_ids,
+                    allergens=allergens)
                 if candidates:
                     record_gap(slot, index, 'family_relaxed')
             if not candidates:
                 # Role-relaxed fallback intentionally drops family dedupe too.
                 candidates = eligible_recipes_for_slot(
                     slot, required_tags, pool=pool, facets=facets,
-                    exclude_ids=used_recipe_ids, enforce_roles=False)
+                    exclude_ids=used_recipe_ids, enforce_roles=False, allergens=allergens)
                 if candidates:
                     record_gap(slot, index, 'role_relaxed')
                 else:
@@ -923,6 +936,7 @@ def render_curated_meal(
     *,
     target_kcal: Optional[float],
     required_tags: Set[str],
+    allergens: Iterable[str],
     table: Optional[Mapping[str, Any]] = None,
 ) -> tuple:
     """The ONE way a curated recipe becomes a plan meal: pick the příloha the
@@ -931,7 +945,7 @@ def render_curated_meal(
     from what accept writes. Returns (meal, gap_reason) where gap_reason is
     'side_unavailable' when the recipe wants a side and the diet forbids all
     of them (served bare — a corpus/diet gap worth counting), else None."""
-    side = pick_side(recipe, required_tags)
+    side = pick_side(recipe, required_tags, allergens=allergens)
     if side is not None and table is None:
         table = nutrition_table()  # only a side needs it; loaded once for both uses
     gap = 'side_unavailable' if (side is None and (recipe.side_options or [])) else None

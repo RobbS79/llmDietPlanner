@@ -141,17 +141,17 @@ class RequiredTagsForGoalTest(TestCase):
 class HardGateTest(TestCase):
     def test_excludes_wrong_meal_type(self):
         make_recipe(name_cs='A', meal_types=['breakfast'])
-        self.assertEqual(eligible_recipes_for_slot('lunch', set()), [])
+        self.assertEqual(eligible_recipes_for_slot('lunch', set(), allergens=()), [])
 
     def test_excludes_unpublished(self):
         make_recipe(name_cs='B', status=CuratedRecipe.Status.DRAFT)
-        self.assertEqual(eligible_recipes_for_slot('lunch', set()), [])
+        self.assertEqual(eligible_recipes_for_slot('lunch', set(), allergens=()), [])
 
     def test_requires_dietary_tags_superset(self):
         make_recipe(name_cs='C', dietary_tags=['vegetarian'])
-        self.assertEqual(len(eligible_recipes_for_slot('lunch', {'vegetarian'})), 1)
+        self.assertEqual(len(eligible_recipes_for_slot('lunch', {'vegetarian'}, allergens=())), 1)
         # recipe lacking 'vegan' is filtered out
-        self.assertEqual(eligible_recipes_for_slot('lunch', {'vegan'}), [])
+        self.assertEqual(eligible_recipes_for_slot('lunch', {'vegan'}, allergens=()), [])
 
     def test_excludes_unmapped_ingredients(self):
         # a non-optional ingredient with no canonical/catalog_id fails the gate
@@ -159,7 +159,7 @@ class HardGateTest(TestCase):
             name_cs='D',
             ingredients=[{'name': 'mystery', 'quantity': 1, 'unit': 'g'}],
         )
-        self.assertEqual(eligible_recipes_for_slot('lunch', set()), [])
+        self.assertEqual(eligible_recipes_for_slot('lunch', set(), allergens=()), [])
 
     def test_optional_unmapped_ingredient_is_tolerated(self):
         make_recipe(
@@ -169,7 +169,7 @@ class HardGateTest(TestCase):
                 {'name': 'ozdoba', 'quantity': 1, 'unit': 'ks', 'optional': True},
             ],
         )
-        self.assertEqual(len(eligible_recipes_for_slot('lunch', set())), 1)
+        self.assertEqual(len(eligible_recipes_for_slot('lunch', set(), allergens=())), 1)
 
 
 class ScoreTest(TestCase):
@@ -400,70 +400,70 @@ class DishRoleGateTest(TestCase):
     def test_side_excluded_from_lunch(self):
         main = make_recipe(name_cs='Kuřecí s rýží', dish_role=CuratedRecipe.DishRole.MAIN)
         make_recipe(name_cs='Fazolový salát', dish_role=CuratedRecipe.DishRole.SIDE)
-        elig = eligible_recipes_for_slot('lunch', set())
+        elig = eligible_recipes_for_slot('lunch', set(), allergens=())
         self.assertEqual([r.id for r in elig], [main.id])
 
     def test_light_dish_allowed_for_dinner_but_not_lunch(self):
         om = make_recipe(name_cs='Omeleta', dish_role=CuratedRecipe.DishRole.LIGHT)
-        self.assertEqual(eligible_recipes_for_slot('lunch', set()), [])
-        self.assertEqual([r.id for r in eligible_recipes_for_slot('dinner', set())], [om.id])
+        self.assertEqual(eligible_recipes_for_slot('lunch', set(), allergens=()), [])
+        self.assertEqual([r.id for r in eligible_recipes_for_slot('dinner', set(), allergens=())], [om.id])
 
     def test_soup_allowed_for_dinner_but_not_lunch_or_breakfast(self):
         soup = make_recipe(
             name_cs='Hrachová polévka', meal_types=['breakfast', 'lunch', 'dinner'],
             dish_role=CuratedRecipe.DishRole.SOUP)
-        self.assertEqual(eligible_recipes_for_slot('lunch', set()), [])
-        self.assertEqual(eligible_recipes_for_slot('breakfast', set()), [])
-        self.assertEqual([r.id for r in eligible_recipes_for_slot('dinner', set())], [soup.id])
+        self.assertEqual(eligible_recipes_for_slot('lunch', set(), allergens=()), [])
+        self.assertEqual(eligible_recipes_for_slot('breakfast', set(), allergens=()), [])
+        self.assertEqual([r.id for r in eligible_recipes_for_slot('dinner', set(), allergens=())], [soup.id])
 
     def test_untagged_role_passes_everywhere(self):
         r = make_recipe(name_cs='Legacy dish', meal_types=['breakfast', 'lunch', 'dinner'])
         for slot in ('breakfast', 'lunch', 'dinner'):
-            self.assertEqual([x.id for x in eligible_recipes_for_slot(slot, set())], [r.id])
+            self.assertEqual([x.id for x in eligible_recipes_for_slot(slot, set(), allergens=())], [r.id])
 
     def test_side_ok_for_small_meal_and_snack(self):
         side = make_recipe(
             name_cs='Černofazolový dip', meal_types=['small_meal', 'snack'],
             dish_role=CuratedRecipe.DishRole.SIDE)
-        self.assertIn(side.id, [r.id for r in eligible_recipes_for_slot('small_meal', set())])
-        self.assertIn(side.id, [r.id for r in eligible_recipes_for_slot('snack', set())])
+        self.assertIn(side.id, [r.id for r in eligible_recipes_for_slot('small_meal', set(), allergens=())])
+        self.assertIn(side.id, [r.id for r in eligible_recipes_for_slot('snack', set(), allergens=())])
 
     def test_supper_allowed_for_dinner_only(self):
         leco = make_recipe(
             name_cs='Lečo', meal_types=['breakfast', 'lunch', 'dinner'],
             dish_role=CuratedRecipe.DishRole.SUPPER)
-        self.assertEqual(eligible_recipes_for_slot('lunch', set()), [])
-        self.assertEqual(eligible_recipes_for_slot('breakfast', set()), [])
-        self.assertEqual([r.id for r in eligible_recipes_for_slot('dinner', set())], [leco.id])
+        self.assertEqual(eligible_recipes_for_slot('lunch', set(), allergens=()), [])
+        self.assertEqual(eligible_recipes_for_slot('breakfast', set(), allergens=()), [])
+        self.assertEqual([r.id for r in eligible_recipes_for_slot('dinner', set(), allergens=())], [leco.id])
 
     def test_breakfast_role_allowed_for_breakfast_only(self):
         kase = make_recipe(
             name_cs='Ovesná kaše', meal_types=['breakfast', 'lunch', 'dinner'],
             dish_role=CuratedRecipe.DishRole.BREAKFAST)
-        self.assertEqual([r.id for r in eligible_recipes_for_slot('breakfast', set())], [kase.id])
-        self.assertEqual(eligible_recipes_for_slot('lunch', set()), [])
-        self.assertEqual(eligible_recipes_for_slot('dinner', set()), [])
+        self.assertEqual([r.id for r in eligible_recipes_for_slot('breakfast', set(), allergens=())], [kase.id])
+        self.assertEqual(eligible_recipes_for_slot('lunch', set(), allergens=()), [])
+        self.assertEqual(eligible_recipes_for_slot('dinner', set(), allergens=()), [])
 
     def test_main_no_longer_carries_breakfast(self):
         make_recipe(
             name_cs='Guláš', meal_types=['breakfast', 'lunch', 'dinner'],
             dish_role=CuratedRecipe.DishRole.MAIN)
-        self.assertEqual(eligible_recipes_for_slot('breakfast', set()), [])
+        self.assertEqual(eligible_recipes_for_slot('breakfast', set(), allergens=()), [])
 
     def test_legacy_light_still_passes_breakfast_and_dinner(self):
         om = make_recipe(
             name_cs='Omeleta', meal_types=['breakfast', 'lunch', 'dinner'],
             dish_role=CuratedRecipe.DishRole.LIGHT)
-        self.assertEqual([r.id for r in eligible_recipes_for_slot('breakfast', set())], [om.id])
-        self.assertEqual([r.id for r in eligible_recipes_for_slot('dinner', set())], [om.id])
-        self.assertEqual(eligible_recipes_for_slot('lunch', set()), [])
+        self.assertEqual([r.id for r in eligible_recipes_for_slot('breakfast', set(), allergens=())], [om.id])
+        self.assertEqual([r.id for r in eligible_recipes_for_slot('dinner', set(), allergens=())], [om.id])
+        self.assertEqual(eligible_recipes_for_slot('lunch', set(), allergens=()), [])
 
     def test_meal_types_still_gates_new_roles(self):
         make_recipe(
             name_cs='Lečo bez večeře', meal_types=['lunch'],
             dish_role=CuratedRecipe.DishRole.SUPPER)
-        self.assertEqual(eligible_recipes_for_slot('lunch', set()), [])
-        self.assertEqual(eligible_recipes_for_slot('dinner', set()), [])
+        self.assertEqual(eligible_recipes_for_slot('lunch', set(), allergens=()), [])
+        self.assertEqual(eligible_recipes_for_slot('dinner', set(), allergens=()), [])
 
     def test_lunch_relaxes_when_no_mains_exist(self):
         """'Unless nothing else exists': an all-sides pool still fills the slot
@@ -511,7 +511,7 @@ class PortionServingTest(TestCase):
                         base_nutrition={'calories': 1709, 'protein': 60, 'carbs': 150, 'fat': 90},
                         ingredients=[{'name': 'cizrna', 'quantity': 600, 'unit': 'g',
                                       'canonical': 'chickpeas'}])
-        lunch, _ = render_curated_meal(r, target_kcal=600, required_tags=set())
+        lunch, _ = render_curated_meal(r, target_kcal=600, required_tags=set(), allergens=())
         # 1709/6 ≈ 285 kcal/portion; two portions ≈ 570 kcal fits the 600 slot.
         self.assertEqual(lunch['servings'], 2)
         self.assertEqual(lunch['nutritional_info']['calories'], round(1709 / 6 * 2))
@@ -521,7 +521,7 @@ class PortionServingTest(TestCase):
         r = make_recipe(name_cs='Rescue kotlík', meal_types=['lunch'], base_servings=4,
                         base_nutrition={'calories': 2000, 'protein': 100, 'carbs': 200, 'fat': 40})
         lunch, _ = render_curated_meal(
-            r, target_kcal=_SLOT_DEFAULT_KCAL['lunch'], required_tags=set())
+            r, target_kcal=_SLOT_DEFAULT_KCAL['lunch'], required_tags=set(), allergens=())
         # 500 kcal/portion vs the 650-kcal lunch default → one portion.
         self.assertEqual(lunch['servings'], 1)
         self.assertEqual(lunch['nutritional_info']['calories'], 500)
@@ -529,7 +529,7 @@ class PortionServingTest(TestCase):
     def test_portions_never_exceed_base_yield(self):
         r = make_recipe(name_cs='Mini jídlo', meal_types=['lunch'], base_servings=2,
                         base_nutrition={'calories': 400, 'protein': 20, 'carbs': 40, 'fat': 10})
-        lunch, _ = render_curated_meal(r, target_kcal=900, required_tags=set())
+        lunch, _ = render_curated_meal(r, target_kcal=900, required_tags=set(), allergens=())
         # target wants 4.5 portions; recipe only yields 2 — serve the whole
         # recipe, never invent more food than it makes.
         self.assertEqual(lunch['servings'], 2)
@@ -543,7 +543,7 @@ class PortionServingTest(TestCase):
         r = make_recipe(name_cs='Muffiny', meal_types=['breakfast'], base_servings=12,
                         base_nutrition={'calories': 192, 'protein': 4.5, 'carbs': 11.9, 'fat': 8.5})
         meal, _ = render_curated_meal(
-            r, target_kcal=_SLOT_DEFAULT_KCAL['breakfast'], required_tags=set())
+            r, target_kcal=_SLOT_DEFAULT_KCAL['breakfast'], required_tags=set(), allergens=())
         self.assertEqual(meal['servings'], 12)
         self.assertEqual(meal['nutritional_info']['calories'], 192)
 
@@ -630,26 +630,26 @@ class PrilohaOnMealTest(TestCase):
 
     def test_render_curated_meal_attaches_allowed_side(self):
         from diet_planner.services.recipe_retrieval import render_curated_meal
-        meal, gap = render_curated_meal(self._leco(), target_kcal=700, required_tags=set())
+        meal, gap = render_curated_meal(self._leco(), target_kcal=700, required_tags=set(), allergens=())
         self.assertEqual(meal['side']['key'], 'chleb')
         self.assertIsNone(gap)
 
     def test_render_curated_meal_respects_diet(self):
         from diet_planner.services.recipe_retrieval import render_curated_meal
-        meal, gap = render_curated_meal(self._leco(), target_kcal=700, required_tags={'gluten_free'})
+        meal, gap = render_curated_meal(self._leco(), target_kcal=700, required_tags={'gluten_free'}, allergens=())
         self.assertEqual(meal['side']['key'], 'brambory')
         self.assertIsNone(gap)
 
     def test_render_curated_meal_reports_unavailable_side(self):
         from diet_planner.services.recipe_retrieval import render_curated_meal
         r = self._leco(side_options=['chleb', 'knedlik'])
-        meal, gap = render_curated_meal(r, target_kcal=700, required_tags={'gluten_free'})
+        meal, gap = render_curated_meal(r, target_kcal=700, required_tags={'gluten_free'}, allergens=())
         self.assertNotIn('side', meal)
         self.assertEqual(gap, 'side_unavailable')
 
     def test_render_curated_meal_no_options_no_gap(self):
         from diet_planner.services.recipe_retrieval import render_curated_meal
-        meal, gap = render_curated_meal(self._leco(side_options=[]), target_kcal=700, required_tags=set())
+        meal, gap = render_curated_meal(self._leco(side_options=[]), target_kcal=700, required_tags=set(), allergens=())
         self.assertNotIn('side', meal)
         self.assertIsNone(gap)
 
@@ -666,12 +666,12 @@ class DishFamilyDedupeTest(TestCase):
     def test_exclude_families_drops_candidates(self):
         a, b = self._pair()
         c = make_recipe(name_cs='Guláš', dish_family='gulas')
-        ids = {r.id for r in eligible_recipes_for_slot('lunch', set(), exclude_families={'leco'})}
+        ids = {r.id for r in eligible_recipes_for_slot('lunch', set(), exclude_families={'leco'}, allergens=())}
         self.assertEqual(ids, {c.id})
 
     def test_empty_family_is_never_excluded(self):
         r = make_recipe(name_cs='Bez rodiny', dish_family='')
-        ids = {x.id for x in eligible_recipes_for_slot('lunch', set(), exclude_families={''})}
+        ids = {x.id for x in eligible_recipes_for_slot('lunch', set(), exclude_families={''}, allergens=())}
         self.assertEqual(ids, {r.id})
 
     def test_family_repeat_in_plan_is_penalised_below_wanted_weight(self):

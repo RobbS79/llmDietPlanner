@@ -55,7 +55,7 @@ class RefineAgentTest(TestCase):
             used_recipe_ids=set(),
             used_cuisines=[],
             messages=[{'role': 'user', 'text': 'něco jiného k obědu'}],
-            session_factory=lambda system_prompt: session,
+            session_factory=lambda system_prompt: session, allergens=(),
         )
         return result, session
 
@@ -236,7 +236,7 @@ class SearchCorpusCandidateCaloriesTest(TestCase):
             pool=[recipe],
             exclude_ids=set(),
             used_recipe_ids=set(),
-            used_cuisines=[],
+            used_cuisines=[], allergens=(),
         )['candidates']
 
     def test_multi_portion_recipe_reports_per_portion_calories(self):
@@ -280,7 +280,7 @@ class SearchCorpusTimeBudgetTest(TestCase):
             exclude_ids=set(),
             used_recipe_ids=set(),
             used_cuisines=[],
-            **kw,
+            **kw, allergens=(),
         )['candidates']
 
     def test_the_chef_is_told_to_respect_the_time_limit(self):
@@ -349,7 +349,7 @@ class RunRefineTurnTimeBudgetTest(TestCase):
             used_recipe_ids=set(), used_cuisines=[],
             messages=[{'role': 'user', 'text': 'něco jiného'}],
             time_budget=30,
-            session_factory=lambda system_prompt: session,
+            session_factory=lambda system_prompt: session, allergens=(),
         )
         _, payload = session.tool_results[0]
         self.assertEqual([c['name'] for c in payload['candidates']],
@@ -367,7 +367,7 @@ class RunRefineTurnTimeBudgetTest(TestCase):
             used_recipe_ids=set(), used_cuisines=[],
             messages=[{'role': 'user', 'text': 'něco jiného'}],
             time_budget=30,
-            session_factory=lambda system_prompt: session,
+            session_factory=lambda system_prompt: session, allergens=(),
         )
         self.assertIn('30', session.first_message)
 
@@ -379,7 +379,7 @@ class RunRefineTurnTimeBudgetTest(TestCase):
             required_tags=set(), pool=[self.quick], exclude_ids=set(),
             used_recipe_ids=set(), used_cuisines=[],
             messages=[{'role': 'user', 'text': 'něco jiného'}],
-            session_factory=lambda system_prompt: session,
+            session_factory=lambda system_prompt: session, allergens=(),
         )
         self.assertIn('Časový limit: žádný', session.first_message)
 
@@ -396,7 +396,7 @@ class SearchCorpusFamilyExclusionTest(TestCase):
             exclude_ids=set(),
             used_recipe_ids=set(),
             used_cuisines=[],
-            exclude_families={'leco'},
+            exclude_families={'leco'}, allergens=(),
         )
         self.assertEqual([c['id'] for c in payload['candidates']], [gulas.id])
 
@@ -411,6 +411,6 @@ class SearchCorpusFamilyExclusionTest(TestCase):
             exclude_ids=set(),
             used_recipe_ids=set(),
             used_cuisines=[],
-            exclude_families={'leco'},
+            exclude_families={'leco'}, allergens=(),
         )
         self.assertEqual([c['id'] for c in payload['candidates']], [leco.id])
