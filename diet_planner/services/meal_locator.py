@@ -16,7 +16,7 @@ the two contracts cannot drift apart again.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Iterator, Optional
+from typing import Any, Iterator, List, Optional
 
 POOL_SLOTS = ('breakfast', 'lunch', 'dinner', 'small_meal', 'snack')
 MAIN_SLOTS = ('breakfast', 'lunch', 'dinner')
@@ -177,3 +177,18 @@ def iter_plan_meals(plan: Any) -> Iterator[dict]:
             for m in (day.get(list_key) or []):
                 if isinstance(m, dict):
                     yield m
+
+
+def meal_dishes(meal: Any) -> List[dict]:
+    """The dishes of one meal (KAN-2325: a meal holds a LIST of dishes).
+
+    New plans store `dishes`; every meal written before that IS one dish, so
+    old plans keep working without a data migration. `people` None means
+    "the plan's people" (the old one-number-per-plan world)."""
+    if not isinstance(meal, dict):
+        return []
+    dishes = meal.get('dishes')
+    if isinstance(dishes, list):
+        return dishes
+    return [{'role': 'main', 'recipe_id': meal.get('curated_recipe_id'),
+             'name': meal.get('name'), 'people': None, 'meal': meal}]
