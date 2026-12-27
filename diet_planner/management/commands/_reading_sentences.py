@@ -48,8 +48,10 @@ TUNE = [
     ('Chci tenhle týden vařit hlavně z kuřecích prsou, cukety a brambor. Obědy a večeře, nic složitého.',
      {'kind': 'normal', 'meals': {'lunch': 5, 'dinner': 5}, 'people': 2,
       'guessed': ['max_time_minutes', 'meals', 'people']}),
+    # Owner 2026-12-27: "Večeře" without a number = 1 dinner, as a GUESS (the UI
+    # offers one tap to "celý týden"). Unlike "vařím pro děti a manžela" (5).
     ('Večeře pro rodinu se dvěma dětmi (5 a 9 let), max 30 minut, nic pálivého, žádné houby ani ryby',
-     {'kind': 'normal', 'meals': {'dinner': 5}, 'people': 4, 'max_time_minutes': 30,
+     {'kind': 'normal', 'meals': {'dinner': 1}, 'people': 4, 'max_time_minutes': 30,
       'allergies': [], 'guessed': ['meals']}),
     ('Rychlé večeře po práci z mletého masa, brambor a těstovin, 4 porce',
      {'kind': 'normal', 'meals': {'dinner': 5}, 'people': 4, 'guessed': ['max_time_minutes', 'meals']}),
@@ -82,6 +84,8 @@ HOLDOUT = [
     ('Grilovačka na zahradě, bude nás 8, dva nejedí maso',
      {'kind': 'table', 'table_style': 'grill', 'people': 8,
       'diets': [{'tag': 'vegetarian', 'people': 2}], 'host_included': False}),
+    # KNOWN MISS (holdout run 2026-12-27, run once): Gemini says 6, owner wants
+    # 7 "i s tebou". Do not tune the prompt for it, do not rerun HOLDOUT.
     ('Tapas večer pro 6 kamarádů',
      {'kind': 'table', 'table_style': 'small_plates', 'people': 7, 'host_included': True,
       'dishes': 6}),
