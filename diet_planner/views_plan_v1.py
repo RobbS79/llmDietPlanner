@@ -1,7 +1,8 @@
 """One sentence in, plan out (KAN-2325 step 1). Behind PLAN_V1_ENABLED.
 
 POST /api/plan/read/   {text}            -> the reading (chips); no plan saved
-POST /api/plan/        {text, reading}   -> builds and saves the plan
+POST /api/plan/preview/ {text, reading, seed} -> the plan, saved nowhere (chip edits)
+POST /api/plan/        {text, reading, seed}  -> builds and saves the plan
 GET  /api/plan/<id>/                     -> the plan and its shopping list
 
 All three work without an account. A guest plan is opened with the httpOnly
@@ -23,7 +24,7 @@ from diet_planner.services.discover_guard import verify_challenge
 from diet_planner.services.entitlement import entitlement
 from diet_planner.services.recipe_deals import active_deal_index
 from diet_planner.services.request_reader import read_request, reading_from_client
-from diet_planner.throttles import PlanCreateThrottle, PlanReadThrottle
+from diet_planner.throttles import PlanCreateThrottle, PlanPreviewThrottle, PlanReadThrottle
 
 logger = logging.getLogger(__name__)
 
@@ -77,6 +78,36 @@ class PlanReadView(APIView):
         return Response({'status': 'success', 'data': read_request(text).to_dict()})
 
 
+def _seed(request):
+    seed = request.data.get('seed') if isinstance(request.data, dict) else None
+    if isinstance(seed, int) and not isinstance(seed, bool) and 0 <= seed < 2 ** 32:
+        return seed
+    return None
+
+
+class PlanPreviewView(APIView):
+    """The plan for the current chips, saved nowhere and counted nowhere.
+    Our own recipes only (no LLM), so it is cheap; throttled anyway."""
+    permission_classes = [AllowAny]
+    throttle_classes = [PlanPreviewThrottle]
+
+    def post(self, request):
+        _require_switch(request)
+        text, error = _text(request)
+        if error:
+            return error
+        reading = reading_from_client(text, request.data.get('reading'))
+        draft = plan_v1.preview_plan(text=text, reading=reading, user=_signed_in(request),
+                                     seed=_seed(request) or 0)
+        if draft.not_yet:
+            return Response({'status': 'success', 'data': {
+                'id': None, 'not_yet': True, 'notes': draft.notes, 'reading': reading.to_dict(),
+                'meals': [], 'shopping_list': []}})
+        return Response({'status': 'success', 'data': plan_v1.payload(
+            meals=draft.meals, notes=draft.notes, reading=reading.to_dict(),
+            deal_index=active_deal_index())})
+
+
 class PlanCreateView(APIView):
     permission_classes = [AllowAny]
     throttle_classes = [PlanCreateThrottle]
@@ -102,7 +133,8 @@ class PlanCreateView(APIView):
                 if allowance.refusal:
                     return _refuse(*allowance.refusal)
             created = plan_v1.create_plan(text=text, reading=reading, user=user,
-                                          guest_token=token, ip=ip, allowance=allowance)
+                                          guest_token=token, ip=ip, allowance=allowance,
+                                          seed=_seed(request))
         except plan_v1.PlanRefused as refused:
             return _refuse(refused.status, refused.code, refused.message)
 

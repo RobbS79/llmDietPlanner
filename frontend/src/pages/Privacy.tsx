@@ -28,7 +28,9 @@ export const Privacy = () => (
             <li>Stravovací preference a cíle</li>
             <li>Vygenerované jídelníčky a nákupní seznamy</li>
             <li>Technické údaje (IP adresa, typ prohlížeče)</li>
+            <li>Alergie a diety, které napíšete do věty pro plán (u alergií jde o údaje o zdraví)</li>
           </ul>
+          <p className="text-muted mt-3"><strong className="text-ink">Plán bez účtu.</strong> Když si plán vytvoříte bez registrace, uložíme vaši větu, to, jak jsme ji pochopili (počet jídel a osob, diety a alergie), a hotový plán s nákupním seznamem. Alergie ukládáme šifrovaně a používáme je jen k tomu, abychom do plánu nedali recept, který obsahuje to, co jíst nesmíte. Plán otevřete jen v prohlížeči, ve kterém jste ho vytvořili. Po 30 dnech ho automaticky smažeme. IP adresu k plánu neukládáme v čitelné podobě, jen jako otisk pro denní limit plánů zdarma.</p>
         </section>
 
         <section>
@@ -38,7 +40,7 @@ export const Privacy = () => (
 
         <section>
           <h2 className="font-display text-lg font-black text-ink uppercase tracking-tight mb-4">4. Cookies</h2>
-          <p className="text-muted">Technické cookies nezbytné pro fungování aplikace (autentizace, session) používáme vždy — bez nich by aplikace nefungovala.</p>
+          <p className="text-muted">Technické cookies nezbytné pro fungování aplikace (autentizace, session) používáme vždy — bez nich by aplikace nefungovala. Patří sem i cookie, podle které poznáme váš plán bez účtu; platí 30 dní.</p>
           <p className="text-muted mt-3">S vaším souhlasem používáme také marketingové cookies (Meta Pixel od společnosti Meta Platforms Ireland Ltd.), abychom měřili, jak lidé přicházejí z našich reklam, a mohli reklamy zlepšovat. Tyto cookies se načtou pouze poté, co udělíte souhlas v cookies liště; bez souhlasu se nenačtou. Souhlas můžete kdykoli odmítnout a služba zůstane plně funkční. Meta při tom může zpracovávat vaše údaje i mimo EU — více v <a href="https://www.facebook.com/policy.php" target="_blank" rel="noopener noreferrer" className="text-green hover:text-green-mid">zásadách společnosti Meta</a>.</p>
           <p className="text-muted mt-3">Se stejným souhlasem měříme návštěvnost webu nástrojem Umami. Umami nepoužívá cookies, neukládá vaši IP adresu a nic neposílá reklamním sítím. Zaznamenává jen souhrnné údaje: které stránky se zobrazily, odkud návštěvník přišel, typ zařízení a prohlížeče a zemi. Běží na našem serveru statistik (stats.becomelocal.cz), který sdílíme s webem becomelocal.cz. Tato data nikomu dalšímu nepředáváme.</p>
         </section>

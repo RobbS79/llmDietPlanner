@@ -97,12 +97,7 @@ def create_plan(*, text: str, reading: RequestReading, user=None, guest_token: O
                 ip: Optional[str] = None, allowance=None, seed: Any = None) -> Created:
     """Build and save one plan. A kind we cannot do yet saves nothing and uses
     no allowance. Guests: call check_guest_limits first (the view does)."""
-    profile_allergens: Iterable[str] = ()
-    if user is not None:
-        # A fresh user row: the request's may carry a stale cached profile.
-        probe = DietaryGoal(user=type(user).objects.get(pk=user.pk), prompt=text)
-        profile_allergens = allergens_for_goal(probe)
-    draft = build_plan(reading, allergens=profile_allergens,
+    draft = build_plan(reading, allergens=_profile_allergens(user, text),
                        seed=seed if seed is not None else secrets.randbits(32))
     reading_dict = reading.to_dict()
     if draft.not_yet:
@@ -189,32 +184,59 @@ def stored_reading(goal: DietaryGoal) -> Dict[str, Any]:
     return data if isinstance(data, dict) else {}
 
 
-def _public_dish(dish: dict) -> Dict[str, Any]:
+def _public_dish(dish: dict, cards: Dict[int, dict]) -> Dict[str, Any]:
     keep = ('role', 'recipe_id', 'side_key', 'name', 'people', 'dietary_tags', 'diet', 'nearest')
     out = {k: dish.get(k) for k in keep}
-    portion = dish.get('meal') or {}
-    out['preparation_time'] = portion.get('preparation_time')
-    out['food_category'] = portion.get('food_category')
+    out['card'] = cards.get(dish.get('recipe_id'))
     return out
+
+
+def _cards(meals: List[dict], deal_index: Dict[str, dict]) -> Dict[int, dict]:
+    """Photo, time and deals for every recipe dish, in one query."""
+    from diet_planner.models import CuratedRecipe
+    from diet_planner.services.discover_cards import recipe_card
+    ids = {d.get('recipe_id') for m in meals for d in meal_dishes(m) if d.get('recipe_id')}
+    slugs: Dict[str, Any] = {}
+    return {r.id: recipe_card(r, deal_index=deal_index, slug_cache=slugs)
+            for r in CuratedRecipe.objects.filter(id__in=ids)}
+
+
+def payload(*, meals: List[dict], notes: List[str], reading: Dict[str, Any],
+            deal_index: Dict[str, dict], goal: Optional[DietaryGoal] = None) -> Dict[str, Any]:
+    """What the plan screen reads, for a preview (goal None) or a saved plan."""
+    cards = _cards(meals, deal_index)
+    guest = goal is not None and goal.user_id is None
+    return {
+        'id': goal.id if goal is not None else None,
+        'guest': guest,
+        'reading': reading or {},
+        'notes': notes or [],
+        'not_yet': False,
+        'meals': [{'meal_identifier': m.get('meal_identifier'), 'slot': m.get('slot'),
+                   'index': m.get('index'), 'kind': m.get('kind'), 'label': m.get('label'),
+                   'dishes': [_public_dish(d, cards) for d in meal_dishes(m)]} for m in meals],
+        'shopping_list': plan_shopping_list(meals, deal_index=deal_index),
+        'expires_at': (goal.created_at + timedelta(days=GUEST_DAYS)).isoformat() if guest else None,
+    }
 
 
 def plan_payload(goal: DietaryGoal, *, deal_index: Dict[str, dict]) -> Dict[str, Any]:
     plan = DietaryPlan.objects.filter(dietary_goal=goal).first()
-    meals = (plan.meals or []) if plan else []
     saved = stored_reading(goal)
-    return {
-        'id': goal.id,
-        'guest': goal.user_id is None,
-        'reading': saved.get('reading') or {},
-        'notes': saved.get('notes') or [],
-        'not_yet': False,
-        'meals': [{'meal_identifier': m.get('meal_identifier'), 'slot': m.get('slot'),
-                   'index': m.get('index'), 'kind': m.get('kind'), 'label': m.get('label'),
-                   'dishes': [_public_dish(d) for d in meal_dishes(m)]} for m in meals],
-        'shopping_list': plan_shopping_list(meals, deal_index=deal_index),
-        'expires_at': (goal.created_at + timedelta(days=GUEST_DAYS)).isoformat()
-        if goal.user_id is None else None,
-    }
+    return payload(meals=(plan.meals or []) if plan else [], notes=saved.get('notes') or [],
+                   reading=saved.get('reading') or {}, deal_index=deal_index, goal=goal)
+
+
+def preview_plan(*, text: str, reading: RequestReading, user=None, seed: Any = 0) -> PlanDraft:
+    """The plan as it would be saved, saving nothing (chip edits)."""
+    return build_plan(reading, allergens=_profile_allergens(user, text), seed=seed)
+
+
+def _profile_allergens(user, text: str) -> Iterable[str]:
+    if user is None:
+        return ()
+    # A fresh user row: the request's may carry a stale cached profile.
+    return allergens_for_goal(DietaryGoal(user=type(user).objects.get(pk=user.pk), prompt=text))
 
 
 def purge_guest_plans(*, now=None) -> int:

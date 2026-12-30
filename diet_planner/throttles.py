@@ -52,3 +52,8 @@ class PlanReadThrottle(_EveryoneThrottle):
 class PlanCreateThrottle(_EveryoneThrottle):
     """Burst guard only; the daily guest limits live in services/plan_v1.py."""
     scope = 'plan_create'
+
+
+class PlanPreviewThrottle(_EveryoneThrottle):
+    """Chip edits rebuild the plan: our recipes only, no LLM."""
+    scope = 'plan_preview'

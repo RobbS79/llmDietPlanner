@@ -353,3 +353,57 @@ class UnverifiedUserTest(TestCase):
                            format='json')
         self.assertEqual((resp.status_code, resp.json()['code']), (403, 'EMAIL_NOT_VERIFIED'))
         self.assertFalse(DietaryGoal.objects.exists())
+
+
+@override_settings(PLAN_V1_ENABLED=True)
+class PreviewTest(TestCase):
+    """Editing a chip rebuilds the plan straight away (the demo). Previews save
+    nothing and use no allowance; the plan is saved when the list is opened,
+    and the same seed gives the same plan the visitor saw."""
+
+    def setUp(self):
+        from django.core.cache import cache
+        cache.clear()
+        corpus()
+        self.client = APIClient(REMOTE_ADDR='203.0.113.80')
+
+    def preview(self, seed=7, **reading):
+        return self.client.post('/api/plan/preview/', {
+            'text': NUT_TEXT, 'reading': client_reading(**reading), 'seed': seed}, format='json')
+
+    def test_a_preview_saves_nothing(self):
+        for people in (2, 3, 4):
+            resp = self.preview(people=people)
+            self.assertEqual(resp.status_code, 200, resp.content)
+        self.assertFalse(DietaryGoal.objects.exists())
+        data = resp.json()['data']
+        self.assertIsNone(data['id'])
+        self.assertTrue(data['meals'] and data['shopping_list'])
+        self.assertIn('Hlídáme: ořechy. Přesto zkontroluj složení.', data['notes'])
+
+    def test_previews_do_not_use_the_one_free_plan(self):
+        for _ in range(5):
+            self.preview()
+        resp = self.client.post('/api/plan/', {'text': NUT_TEXT, 'reading': client_reading(),
+                                               'seed': 7}, format='json')
+        self.assertEqual(resp.status_code, 201, resp.content)
+
+    def test_saving_with_the_same_seed_gives_the_previewed_plan(self):
+        for i in range(6):  # a bigger pool, so the seed matters
+            make_recipe(name_cs=f'Kuře na víně {i}', meal_types=['dinner'], dish_role='main',
+                        dish_family=f'vino{i}', ingredients=[CHICKEN], side_options=['ryze'])
+        seen = [d['recipe_id'] for m in self.preview(meals={'dinner': 3}).json()['data']['meals']
+                for d in m['dishes']]
+        saved = self.client.post('/api/plan/', {'text': NUT_TEXT, 'seed': 7,
+                                                'reading': client_reading(meals={'dinner': 3})},
+                                 format='json').json()['data']
+        self.assertEqual([d['recipe_id'] for m in saved['meals'] for d in m['dishes']], seen)
+
+    def test_dish_cards_carry_photo_time_and_deals(self):
+        dish = self.preview().json()['data']['meals'][0]['dishes'][0]
+        self.assertTrue(dish['card']['image_url'])
+        self.assertIn('matched', dish['card']['deals'])
+
+    def test_off_switch_hides_the_preview(self):
+        with override_settings(PLAN_V1_ENABLED=False):
+            self.assertEqual(self.preview().status_code, 404)

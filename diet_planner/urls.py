@@ -10,6 +10,7 @@ app_name = 'diet_planner'
 urlpatterns = [
     path('goals/', views.DietaryGoalCreateView.as_view(), name='goal-create'),
     path('plan/read/', views_plan_v1.PlanReadView.as_view(), name='plan-v1-read'),
+    path('plan/preview/', views_plan_v1.PlanPreviewView.as_view(), name='plan-v1-preview'),
     path('plan/', views_plan_v1.PlanCreateView.as_view(), name='plan-v1-create'),
     path('plan/<int:goal_id>/', views_plan_v1.PlanDetailView.as_view(), name='plan-v1-detail'),
     path('goals/list/', views.DietaryGoalListView.as_view(), name='goal-list'),

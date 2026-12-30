@@ -186,6 +186,7 @@ REST_FRAMEWORK = {
         'signup': '5/day',
         'plan_read': '30/hour',
         'plan_create': '60/hour',
+        'plan_preview': '300/hour',
     },
 }
 
