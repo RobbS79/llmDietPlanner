@@ -6,7 +6,8 @@ Handles asynchronous task triggering (Celery) and partial "Draft" saves for UI p
 """
 import logging
 import traceback
-from typing import Dict, Any
+import re
+from typing import Dict, Any, Optional
 
 from django.conf import settings
 from django.db import transaction
@@ -431,6 +432,33 @@ class ShopsListView(APIView):
         return Response({"status": "success", "data": {"country": country, "shops": shops}})
 
 
+_HOURS_RE = re.compile(r'(\d+(?:[.,]\d+)?)\s*(?:h\b|hod)', re.IGNORECASE)
+_MINUTES_RE = re.compile(r'(\d+)\s*(?:m\b|min)', re.IGNORECASE)
+_NUMBER_RE = re.compile(r'\d+')
+
+
+def _minutes(value: Any) -> Optional[int]:
+    """Preparation time as whole minutes, or None. Gemini sometimes writes it as
+    text ("30 minut", "1 hod 30 min"), which crashed the integer field and the
+    recipe page with it (QA 2026-12-30)."""
+    if isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        minutes = int(value)
+    elif isinstance(value, str):
+        hours = _HOURS_RE.search(value)
+        mins = _MINUTES_RE.search(value)
+        if hours or mins:
+            minutes = (round(float(hours.group(1).replace(',', '.')) * 60) if hours else 0) \
+                + (int(mins.group(1)) if mins else 0)
+        else:
+            number = _NUMBER_RE.search(value)
+            minutes = int(number.group()) if number else 0
+    else:
+        return None
+    return minutes if minutes > 0 else None
+
+
 def _recipe_cache_fields(meal: Dict[str, Any], instructions) -> Dict[str, Any]:
     """Field mapping for a cached Recipe row built from a meal dict. Shared by
     the recipe-detail GET (LLM-generated meals) and the replace swap (curated
@@ -443,7 +471,7 @@ def _recipe_cache_fields(meal: Dict[str, Any], instructions) -> Dict[str, Any]:
         or guess_category(meal.get('name', ''), meal.get('ingredients', [])),
         instructions=instructions,
         ingredients=meal.get('ingredients', []),
-        preparation_time=meal.get('preparation_time'),
+        preparation_time=_minutes(meal.get('preparation_time')),
         nutritional_info=meal.get('nutritional_info', {}),
         source_name=meal.get('source_name', '') or '',
         source_url=meal.get('source_url', '') or '',

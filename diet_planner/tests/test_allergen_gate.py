@@ -96,6 +96,41 @@ class RecipeSafetyTest(SimpleTestCase):
         self.assertEqual(meal_allergens(meal), {'nuts'})
 
 
+class PeanutCountsAsNutTest(SimpleTestCase):
+    """QA 2026-12-30 on prod: a nut-allergy plan accepted "Misky s mangem,
+    křupavým tofu a arašídovou omáčkou". Peanuts are legumes, but people with a
+    nut allergy are told to avoid them too, so a nut allergy blocks peanuts."""
+
+    PEANUT_BOWL = recipe(
+        353, ing('krémové arašídové máslo', 'peanut-butter'), ing('pražené arašídy', 'peanuts'),
+        ing('tofu', 'tofu'), ing('mango'),
+        title='Misky s mangem, křupavým tofu a arašídovou omáčkou')
+
+    def test_the_prod_peanut_bowl_is_unsafe_for_a_nut_allergy(self):
+        self.assertFalse(is_safe(self.PEANUT_BOWL, {'nuts'}))
+
+    def test_each_peanut_line_alone_is_unsafe_for_nuts(self):
+        for line in (ing('arašídové máslo'), ing('pražené arašídy'), ing('', 'peanuts'),
+                     ing('', 'peanut-butter'), ing('burské oříšky')):
+            self.assertFalse(is_safe(recipe(1, line), {'nuts'}), line)
+
+    def test_the_title_alone_is_enough(self):
+        self.assertFalse(is_safe(recipe(1, title='Kuře s arašídovou omáčkou'), {'nuts'}))
+
+    def test_a_generated_meal_with_peanuts_is_a_nut_meal(self):
+        meal = {'name': 'Satay', 'ingredients': [{'name': 'arašídy', 'quantity': 50}]}
+        self.assertIn('nuts', meal_allergens(meal))
+
+    def test_the_gate_drops_it_for_a_nut_allergy(self):
+        safe = recipe(2, ing('kuřecí prsa'))
+        kept = eligible_recipes_for_slot('dinner', set(), pool=[self.PEANUT_BOWL, safe],
+                                         allergens={'nuts'})
+        self.assertEqual([r.id for r in kept], [2])
+
+    def test_a_peanut_allergy_still_blocks_peanuts(self):
+        self.assertFalse(is_safe(self.PEANUT_BOWL, {'peanut'}))
+
+
 class GateTest(SimpleTestCase):
     def test_eligible_drops_recipes_with_the_allergen(self):
         safe = recipe(1, ing('kuřecí prsa', 'chicken-breast'))
