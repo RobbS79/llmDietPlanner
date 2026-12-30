@@ -10,6 +10,8 @@ import { DishCards, ListRows, Notes } from '@/components/plan/PlanV1Parts';
 import { countMeals, getPlan, planTitle, plural, splitList } from '@/lib/planV1';
 
 const tickKey = (id: number) => `uvarto:plan-ticks:${id}`;
+/** "29. 1." — the Czech short date already ends the sentence with its dot. */
+export const expiryDate = (iso: string) => { const d = new Date(iso); return `${d.getDate()}. ${d.getMonth() + 1}.`; };
 
 export function SavedSentencePlan() {
   const id = Number(useParams().id);
@@ -61,7 +63,7 @@ export function SavedSentencePlan() {
             {plan.guest && plan.expires_at && (
               // EN: You'll find this plan in this browser until 29. 1.
               <p className="text-sm text-muted">
-                Plán najdeš v tomhle prohlížeči do {new Date(plan.expires_at).toLocaleDateString('cs-CZ', { day: 'numeric', month: 'numeric' })}.
+                Plán najdeš v tomhle prohlížeči do {expiryDate(plan.expires_at)}
               </p>
             )}
           </>

@@ -32,7 +32,8 @@ export function DishCards({ meals }: { meals: PlanMeal[] }) {
               const c = d.card!;
               return (
                 <article key={`${d.role}-${d.recipe_id}`} className="grid grid-cols-[92px_minmax(0,1fr)] gap-3 rounded-[18px] border border-line bg-white p-2.5">
-                  <img src={c.image_url} alt="" loading="lazy" className="aspect-square w-full rounded-[14px] object-cover" />
+                  <img src={c.image_url} alt="" loading="lazy" className="aspect-square w-full rounded-[14px] bg-kraft object-cover"
+                    onError={(e) => { e.currentTarget.style.visibility = 'hidden'; }} />
                   <div className="grid content-start gap-1">
                     <h3 className="font-display text-lg font-bold leading-tight">{d.name}</h3>
                     <span className="text-sm text-muted">

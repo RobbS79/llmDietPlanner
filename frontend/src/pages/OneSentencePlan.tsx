@@ -23,12 +23,13 @@ const EXAMPLES = [
 type Editor = '' | 'people' | 'meals' | 'time';
 type Problem = { code: string; message: string; siteKey?: string } | null;
 
-const chipBase = 'min-h-[44px] rounded-xl border-[1.5px] border-green bg-white px-3 py-1.5 font-bold text-ink';
+const chipShape = 'min-h-[44px] rounded-xl border-[1.5px] border-green px-3 py-1.5 font-bold';
+const chipBase = `${chipShape} bg-white text-ink`;
 
 function Chip({ label, guessed, open, onClick }: { label: string; guessed: boolean; open: boolean; onClick: () => void }) {
   return (
     <button type="button" onClick={onClick} aria-expanded={open}
-      className={`${chipBase} ${guessed ? 'border-dashed' : ''} ${open ? 'bg-green text-white' : ''}`}>
+      className={`${chipShape} ${guessed ? 'border-dashed' : ''} ${open ? 'bg-green text-white' : 'bg-white text-ink'}`}>
       {label}{guessed && <i className="ml-1 font-normal not-italic text-sm">(odhad)</i>}
     </button>
   );

@@ -73,6 +73,10 @@ describe('OneSentencePlan', () => {
     renderAt('/novy-plan');
     await userEvent.click(screen.getByRole('button', { name: 'Večeře pro 4, syn má alergii na ořechy.' }));
     await userEvent.click(await screen.findByRole('button', { name: /pro 4 \(odhad\)/ }));
+    const open = screen.getByRole('button', { name: /pro 4 \(odhad\)/ });
+    expect(open).toHaveAttribute('aria-expanded', 'true');
+    expect(open).toHaveClass('bg-green', 'text-white');
+    expect(open).not.toHaveClass('bg-white');
     await userEvent.click(screen.getByRole('button', { name: 'Více' }));
     await waitFor(() => expect(prev).toHaveBeenCalledTimes(2));
     const [, edited, seed] = prev.mock.calls[1];
@@ -157,7 +161,7 @@ describe('SavedSentencePlan', () => {
     await userEvent.click(butter);
     expect(butter).toHaveAttribute('aria-pressed', 'true');
     expect(JSON.parse(localStorage.getItem('uvarto:plan-ticks:9') ?? '[]')).toEqual(['butter|g']);
-    expect(screen.getByText(/Plán najdeš v tomhle prohlížeči do 29\. 1\./)).toBeInTheDocument();
+    expect(screen.getByText(/Plán najdeš v tomhle prohlížeči do 29\. 1\.$/)).toBeInTheDocument();
   });
 
   it('a plan from another browser is "not found", with the reason', async () => {
