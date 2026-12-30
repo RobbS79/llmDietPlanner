@@ -82,6 +82,15 @@ _PROFILE_ALLERGENS = {'nuts': 'nuts', 'eggs': 'egg', 'fish': 'fish', 'soy': 'soy
                       'gluten': 'gluten'}
 
 
+def _widen(found: Set[str]) -> Set[str]:
+    """Peanuts are legumes, but people with a nut allergy are told to avoid
+    them too: anything with peanuts also counts as nuts (QA 2026-12-30, a
+    peanut-sauce bowl reached a nut-allergy plan)."""
+    if 'peanut' in found:
+        found.add('nuts')
+    return found
+
+
 def _plain(text: str) -> str:
     return ''.join(c for c in unicodedata.normalize('NFKD', str(text or '').lower())
                    if not unicodedata.combining(c))
@@ -94,7 +103,7 @@ def text_allergens(text: str) -> Set[str]:
              if any(re.search(r'\b' + re.escape(stem), plain) for stem in stems)}
     if 'gluten' in found and any(word in plain for word in _GLUTEN_FREE_WORDS):
         found.discard('gluten')
-    return found
+    return _widen(found)
 
 
 def ingredient_allergens(ingredient: Any) -> Set[str]:
@@ -104,7 +113,7 @@ def ingredient_allergens(ingredient: Any) -> Set[str]:
         found = set(CANONICAL_ALLERGENS.get(canonical, ()))
         if 'gluten' in found and any(w in _plain(name) for w in _GLUTEN_FREE_WORDS):
             found.discard('gluten')  # canonical "pasta" covers "bezlepkové těstoviny"
-        return found | text_allergens(name)
+        return _widen(found | text_allergens(name))
     return text_allergens(str(ingredient or ''))
 
 
