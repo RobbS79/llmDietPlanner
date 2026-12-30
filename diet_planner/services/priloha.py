@@ -35,30 +35,35 @@ class Side:
     grams: float        # purchased-form grams per portion
     display: str        # per-portion display: "2 krajíce"
     breaks_tags: FrozenSet[str]  # dietary_tags this side would violate
+    allergens: FrozenSet[str] = frozenset()  # allergens.ALLERGENS it contains
 
 
 SIDES: Dict[str, Side] = {
     'chleb': Side('chleb', 'chléb', 's chlebem', 'bread-loaf',
-                  80, '2 krajíce', frozenset({'gluten_free'})),
+                  80, '2 krajíce', frozenset({'gluten_free'}), frozenset({'gluten'})),
     'brambory': Side('brambory', 'vařené brambory', 's vařenými bramborami', 'potatoes',
                      250, '250 g', frozenset()),
     'ryze': Side('ryze', 'rýže', 's rýží', 'rice-basmati',
                  60, '60 g suché rýže', frozenset()),
     'knedlik': Side('knedlik', 'houskový knedlík', 's houskovým knedlíkem', 'bread-dumpling',
-                    120, '3 plátky', frozenset({'gluten_free', 'vegan'})),
+                    120, '3 plátky', frozenset({'gluten_free', 'vegan'}),
+                    frozenset({'gluten', 'egg'})),
     'testoviny': Side('testoviny', 'těstoviny', 's těstovinami', 'pasta',
-                      70, '70 g suchých těstovin', frozenset({'gluten_free'})),
+                      70, '70 g suchých těstovin', frozenset({'gluten_free'}),
+                      frozenset({'gluten', 'egg'})),  # many Czech těstoviny are vaječné
 }
 SIDE_KEYS = tuple(SIDES)
 
 
-def pick_side(recipe: Any, required_tags: Iterable[str]) -> Optional[Side]:
-    """First `side_options` entry the plan's dietary tags allow, else None.
-    Unknown keys are skipped (a stale tag must not crash a plan)."""
+def pick_side(recipe: Any, required_tags: Iterable[str], *,
+              allergens: Iterable[str]) -> Optional[Side]:
+    """First `side_options` entry the plan's dietary tags and allergens allow,
+    else None. Unknown keys are skipped (a stale tag must not crash a plan)."""
     tags = set(required_tags or ())
+    allergens = set(allergens or ())
     for key in (getattr(recipe, 'side_options', None) or []):
         side = SIDES.get(str(key))
-        if side is None or (side.breaks_tags & tags):
+        if side is None or (side.breaks_tags & tags) or (side.allergens & allergens):
             continue
         return side
     return None

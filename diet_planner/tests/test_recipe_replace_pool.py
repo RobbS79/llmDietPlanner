@@ -160,7 +160,7 @@ class PoolResearchJobTest(PoolPlanBase):
         resp = self.client.get(reverse('diet_planner:recipe-research-job', kwargs={'job_id': job.id}))
         self.assertEqual(resp.status_code, 200, resp.content)
         cand = resp.json()['data']['candidate']
-        expected, _ = render_curated_meal(big, target_kcal=1000, required_tags=frozenset())
+        expected, _ = render_curated_meal(big, target_kcal=1000, required_tags=frozenset(), allergens=())
         # Portioned to the slot (2 of 4 portions = 1000 kcal); the card shows
         # per-portion kcal like the plan card does.
         self.assertEqual(expected['servings'], 2)

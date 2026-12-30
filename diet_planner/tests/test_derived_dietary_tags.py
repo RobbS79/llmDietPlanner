@@ -47,7 +47,7 @@ class DerivedDietaryTagsTest(TestCase):
 
         eligible = eligible_recipes_for_slot(
             'lunch', required_tags_for_goal(self.goal), pool=published_pool(),
-            exclude_ids=set(), facets=None,
+            exclude_ids=set(), facets=None, allergens=(),
         )
         names = {r.name_cs for r in eligible}
         self.assertIn(veg.name_cs, names)
