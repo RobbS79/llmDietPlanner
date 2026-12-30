@@ -167,14 +167,16 @@ def gate_funnel(*, slot: str, required_tags: Set[str],
 
     counts = {'pool': len(pool)}
     counts['slot'] = len(rr.eligible_recipes_for_slot(
-        slot, set(), pool=pool, enforce_mapping=False))
+        slot, set(), pool=pool, enforce_mapping=False, allergens=()))
     counts['dietary'] = len(rr.eligible_recipes_for_slot(
-        slot, required_tags, pool=pool, enforce_mapping=False))
+        slot, required_tags, pool=pool, enforce_mapping=False, allergens=()))
     counts['mapped'] = len(rr.eligible_recipes_for_slot(
-        slot, required_tags, pool=pool, enforce_mapping=True))
+        slot, required_tags, pool=pool, enforce_mapping=True, allergens=()))
     counts['facets'] = len(rr.eligible_recipes_for_slot(
-        slot, required_tags, pool=pool, enforce_mapping=True, facets=facets))
+        slot, required_tags, pool=pool, enforce_mapping=True, facets=facets, allergens=()))
 
+    # Allergens are passed empty: this funnel measures corpus coverage, not
+    # one user's allergy.
     # The specialty gate is unconditional inside eligible_recipes_for_slot, so
     # it cannot be toggled off to price it. Count it directly on the slot-and-
     # diet-eligible subset instead.

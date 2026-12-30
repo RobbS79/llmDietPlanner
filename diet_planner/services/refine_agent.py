@@ -201,6 +201,7 @@ def _tool_search_corpus(
     used_recipe_ids: Set[int], used_cuisines: Sequence[str],
     time_budget: Optional[int] = None,
     exclude_families: Set[str] = frozenset(),
+    allergens: Set[str],
 ) -> Dict:
     """Execute search_corpus: hard gate in code, model-supplied soft criteria.
 
@@ -231,12 +232,14 @@ def _tool_search_corpus(
         # leaves nothing, then a repeat beats "no alternatives".
         strict = eligible_recipes_for_slot(
             meal_type, required_tags, pool=pool, exclude_ids=exclude_ids, facets=active_facets,
+            allergens=allergens,
             exclude_families=exclude_families,
         )
         if strict or not exclude_families:
             return strict
         return eligible_recipes_for_slot(
             meal_type, required_tags, pool=pool, exclude_ids=exclude_ids, facets=active_facets,
+            allergens=allergens,
         )
 
     candidates = _eligible(active)
@@ -349,6 +352,7 @@ def run_refine_turn(
     time_budget: Optional[int] = None,
     session_factory: Optional[Callable[[str], object]] = None,
     exclude_families: Set[str] = frozenset(),
+    allergens: Set[str],
 ) -> AgentTurn:
     """One preview turn of the v2 agent. May raise — the caller falls back to
     the v1 facet path on any exception."""
@@ -375,7 +379,7 @@ def run_refine_turn(
                 args, meal_type=meal_type, required_tags=required_tags, pool=pool,
                 exclude_ids=exclude_ids, used_recipe_ids=used_recipe_ids,
                 used_cuisines=used_cuisines, time_budget=time_budget,
-                exclude_families=exclude_families,
+                exclude_families=exclude_families, allergens=allergens,
             )
             offered_order = [c['id'] for c in payload['candidates']]
             out = session.send_tool_result(name, payload)

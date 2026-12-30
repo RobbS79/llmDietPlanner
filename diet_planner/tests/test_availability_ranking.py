@@ -26,7 +26,7 @@ class EligibilityTests(TestCase):
         _recipe('hard-dish', difficulty=Availability.SPECIALTY, blockers=['tahini'])
         out = eligible_recipes_for_slot(
             'dinner', set(), pool=list(CuratedRecipe.objects.all()),
-            enforce_mapping=False)
+            enforce_mapping=False, allergens=())
         self.assertEqual([r.slug for r in out], [common.slug])
 
     def test_findable_stays_eligible(self):
@@ -34,7 +34,7 @@ class EligibilityTests(TestCase):
                 blockers=['maple-syrup'])
         out = eligible_recipes_for_slot(
             'dinner', set(), pool=list(CuratedRecipe.objects.all()),
-            enforce_mapping=False)
+            enforce_mapping=False, allergens=())
         self.assertEqual(len(out), 1)
 
     def test_unrated_stays_eligible(self):
@@ -43,7 +43,7 @@ class EligibilityTests(TestCase):
         _recipe('unrated-dish', difficulty=Availability.UNRATED)
         out = eligible_recipes_for_slot(
             'dinner', set(), pool=list(CuratedRecipe.objects.all()),
-            enforce_mapping=False)
+            enforce_mapping=False, allergens=())
         self.assertEqual(len(out), 1)
 
 

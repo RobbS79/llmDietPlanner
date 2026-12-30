@@ -121,6 +121,6 @@ class Command(BaseCommand):
     @staticmethod
     def _lunch_pool(pool: List[CuratedRecipe]) -> Dict[str, int]:
         return {
-            label: len(eligible_recipes_for_slot('lunch', tags, pool=pool))
+            label: len(eligible_recipes_for_slot('lunch', tags, pool=pool, allergens=()))
             for label, tags in LUNCH_TAG_SETS
         }

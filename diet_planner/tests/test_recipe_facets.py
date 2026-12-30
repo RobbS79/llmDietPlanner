@@ -79,14 +79,14 @@ class FacetSelectionTest(TestCase):
         _recipe(slug='ital', cuisine='italian')
         _recipe(slug='asia', cuisine='asian')
         facets = PromptFacets(cuisines={'italian'})
-        eligible = eligible_recipes_for_slot('dinner', set(), facets=facets)
+        eligible = eligible_recipes_for_slot('dinner', set(), facets=facets, allergens=())
         slugs = {r.slug for r in eligible}
         self.assertEqual(slugs, {'ital'})
 
     def test_eligible_unconstrained_without_facets(self):
         _recipe(slug='ital2', cuisine='italian')
         _recipe(slug='asia2', cuisine='asian')
-        eligible = eligible_recipes_for_slot('dinner', set())
+        eligible = eligible_recipes_for_slot('dinner', set(), allergens=())
         self.assertEqual(len({r.slug for r in eligible}), 2)
 
     def test_score_rewards_emphasis_match(self):

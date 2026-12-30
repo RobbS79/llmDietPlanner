@@ -71,21 +71,21 @@ class PickSideTest(TestCase):
         return SimpleNamespace(side_options=options)
 
     def test_first_option_wins(self):
-        self.assertEqual(pick_side(self._recipe(['chleb', 'brambory']), set()).key, 'chleb')
+        self.assertEqual(pick_side(self._recipe(['chleb', 'brambory']), set(), allergens=()).key, 'chleb')
 
     def test_dietary_break_skips_to_next(self):
         self.assertEqual(
-            pick_side(self._recipe(['chleb', 'brambory']), {'gluten_free'}).key, 'brambory')
+            pick_side(self._recipe(['chleb', 'brambory']), {'gluten_free'}, allergens=()).key, 'brambory')
 
     def test_no_options_is_none(self):
-        self.assertIsNone(pick_side(self._recipe([]), set()))
-        self.assertIsNone(pick_side(self._recipe(None), set()))
+        self.assertIsNone(pick_side(self._recipe([]), set(), allergens=()))
+        self.assertIsNone(pick_side(self._recipe(None), set(), allergens=()))
 
     def test_no_fit_is_none(self):
-        self.assertIsNone(pick_side(self._recipe(['chleb', 'knedlik']), {'gluten_free'}))
+        self.assertIsNone(pick_side(self._recipe(['chleb', 'knedlik']), {'gluten_free'}, allergens=()))
 
     def test_unknown_key_is_ignored(self):
-        self.assertEqual(pick_side(self._recipe(['sushi', 'ryze']), set()).key, 'ryze')
+        self.assertEqual(pick_side(self._recipe(['sushi', 'ryze']), set(), allergens=()).key, 'ryze')
 
 
 class SideRenderTest(TestCase):

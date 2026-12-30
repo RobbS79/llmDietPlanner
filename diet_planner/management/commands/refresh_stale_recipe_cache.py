@@ -49,6 +49,7 @@ from diet_planner.services.meal_locator import (
     set_meal,
 )
 from diet_planner.services.nutrition_lookups import nutrition_table
+from diet_planner.services.allergens import allergens_for_goal
 from diet_planner.services.recipe_retrieval import (
     _SLOT_DEFAULT_KCAL,
     render_curated_meal,
@@ -131,6 +132,7 @@ def rebuild_meal(curated: CuratedRecipe, row: Recipe, meal_type: str, table=None
         curated,
         target_kcal=_SLOT_DEFAULT_KCAL.get(slot_key_for(meal_type)),
         required_tags=required_tags_for_goal(row.dietary_goal),
+        allergens=allergens_for_goal(row.dietary_goal),
         table=table,
     )
     meal['meal_identifier'] = row.meal_identifier

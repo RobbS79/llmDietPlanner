@@ -50,17 +50,17 @@ class EnforceMappingParamTest(TestCase):
 
     def test_default_still_excludes_unmapped(self):
         r = self._unmapped_draft()
-        self.assertEqual(eligible_recipes_for_slot('lunch', set(), pool=[r]), [])
+        self.assertEqual(eligible_recipes_for_slot('lunch', set(), pool=[r], allergens=()), [])
 
     def test_enforce_mapping_false_admits_unmapped(self):
         r = self._unmapped_draft(name_cs='Nemapovaný nález 2')
-        out = eligible_recipes_for_slot('lunch', set(), pool=[r], enforce_mapping=False)
+        out = eligible_recipes_for_slot('lunch', set(), pool=[r], enforce_mapping=False, allergens=())
         self.assertEqual([x.id for x in out], [r.id])
 
     def test_other_gates_still_apply_when_mapping_relaxed(self):
         r = self._unmapped_draft(name_cs='Nemapovaný nález 3', meal_types=['breakfast'])
         self.assertEqual(
-            eligible_recipes_for_slot('lunch', set(), pool=[r], enforce_mapping=False), [],
+            eligible_recipes_for_slot('lunch', set(), pool=[r], enforce_mapping=False, allergens=()), [],
         )
 
 
