@@ -210,7 +210,10 @@ class DietaryGoal(models.Model):
         User,
         on_delete=models.CASCADE,
         related_name='dietary_goals',
-        help_text="User who created this dietary goal"
+        null=True,
+        blank=True,
+        help_text="User who created this dietary goal; empty for a plan made "
+                  "without an account (KAN-2325, see guest_token_hash)"
     )
     
     # Encrypted fields for GDPR compliance (health/diet PII)
@@ -411,6 +414,19 @@ class DietaryGoal(models.Model):
 
     pinned_recipe_ids = models.JSONField(default=list, blank=True,
                                          help_text='CuratedRecipe ids picked before signup; fill first')
+
+    # One-sentence plans (KAN-2325). `reading` is what we understood (meals,
+    # people, diets, ALLERGIES = health data) plus the notes shown above the
+    # plan, as JSON; encrypted like the prompt. A plan made without an account
+    # has no user: the browser holds a random token in a cookie and only its
+    # HMAC is stored here. Guest plans are deleted after 30 days
+    # (purge_guest_plans). The IP is kept only as an HMAC, for the daily limit.
+    reading = EncryptedTextField(blank=True, null=True,
+                                 help_text="One-sentence reading + plan notes, JSON (encrypted)")
+    guest_token_hash = models.CharField(max_length=64, blank=True, default='', db_index=True,
+                                        help_text="HMAC of the guest cookie token")
+    guest_ip_hash = models.CharField(max_length=64, blank=True, default='', db_index=True,
+                                     help_text="HMAC of the client IP, for guest daily limits")
 
     #: Slot key -> the count field that holds it. The single source of truth
     #: for "which fields make up the pool" — serializers, schemas and the

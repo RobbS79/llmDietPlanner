@@ -70,7 +70,7 @@ from .services.refine_chat import clamp_messages, refine_conversation
 from .tasks import generate_meal_pool_task, process_protocol_pdf_task
 from llm_diet_planner_project.celery_compat import AsyncResult, is_celery_available
 from login_app.models import UserProfile
-from billing.entitlements import active_subscription
+from diet_planner.services.entitlement import entitlement
 
 logger = logging.getLogger(__name__)
 
@@ -121,36 +121,14 @@ class DietaryGoalCreateView(APIView):
             # Paid path: an active subscription still within its monthly quota.
             # Free path: the lifetime free-generation counter (unchanged).
             # Neither -> hard 402 (the paywall that did not exist before).
-            profile, _ = UserProfile.objects.get_or_create(user=request.user)
-
-            # Email-verification gate: only verified users may generate a plan.
-            # Registration lets users log in immediately (is_active=True); email
-            # verification (login_app VerifyEmailView) unlocks the core action.
-            # Google-OAuth users are marked email_verified on login.
-            if not profile.email_verified:
-                return Response(
-                    {
-                        "status": "error",
-                        "code": "EMAIL_NOT_VERIFIED",
-                        "error": "Než vygenerujete jídelníček, potvrďte prosím svou e-mailovou adresu "
-                                 "podle odkazu v e-mailu, který jsme vám poslali.",
-                    },
-                    status=status.HTTP_403_FORBIDDEN,
-                )
-
-            subscription = active_subscription(request.user)
-            is_paid_generation = bool(subscription and subscription.within_monthly_quota())
-            is_free_generation = (not is_paid_generation) and profile.has_free_generations()
-
-            if not is_paid_generation and not is_free_generation:
-                return Response(
-                    {
-                        "status": "error",
-                        "code": "PAYMENT_REQUIRED",
-                        "error": "Vyčerpali jste své generování. Vyberte si předplatné.",
-                    },
-                    status=status.HTTP_402_PAYMENT_REQUIRED,
-                )
+            # Email verified, then a subscription within quota, then a free
+            # generation; otherwise 403 / 402 (services/entitlement.py).
+            allowance = entitlement(request.user)
+            if allowance.refusal:
+                http_status, code, message = allowance.refusal
+                return Response({"status": "error", "code": code, "error": message},
+                                status=http_status)
+            is_free_generation = allowance.free
 
             # Mapping validated schema to model fields
             goal_data = {
@@ -210,11 +188,7 @@ class DietaryGoalCreateView(APIView):
 
             # Account usage only on full successful creation.
             # Paid path consumes monthly quota; free path decrements the counter.
-            if is_paid_generation:
-                subscription.plans_used_this_period += 1
-                subscription.save(update_fields=['plans_used_this_period', 'updated_at'])
-            elif is_free_generation:
-                profile.use_free_generation()
+            allowance.use()
 
             # Trigger Background Synthesis
             try:

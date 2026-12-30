@@ -366,3 +366,59 @@ def read_request(
             'meals', 'people', 'kind', 'diets', 'allergies', 'max_time_minutes'}):
         data = None
     return build_reading(data, text)
+
+
+_GUESSABLE = ('meals', 'people', 'max_time_minutes', 'dishes', 'courses')
+
+
+def reading_from_client(prompt: Optional[str], data) -> RequestReading:
+    """The reading the browser sends back after the visitor edited the chips.
+
+    Untrusted: every value is checked and capped the same way the LLM's answer
+    is. Allergies can be ADDED but never removed: the sentence is re-read with
+    the keyword rules (no LLM) and whatever it names stays, so a stale or
+    tampered chip list cannot relax an allergy."""
+    from diet_planner.services.allergens import ALLERGENS
+    data = data if isinstance(data, dict) else {}
+    text = (prompt or '').strip()
+
+    kind = str(data.get('kind') or '').strip().lower()
+    kind = kind if kind in KINDS else 'normal'
+    asked = _count(data.get('people'), 10_000)
+    people = min(asked, MAX_PEOPLE) if asked else DEFAULT_PEOPLE
+
+    raw = data.get('meals') if isinstance(data.get('meals'), dict) else {}
+    meals = {s: n for s in POOL_SLOTS if (n := _count(raw.get(s), MAX_PER_SLOT))}
+    if kind in ('courses', 'table'):
+        meals = {next(iter(meals), 'dinner'): 1}
+    elif kind == 'unsupported':
+        meals = {}
+    elif not meals:
+        meals = {'dinner': 1}
+
+    minutes = _coerce_time_minutes(data.get('max_time_minutes'))
+    style = str(data.get('table_style') or '').strip().lower()
+    named = data.get('courses') if isinstance(data.get('courses'), list) else []
+    named = {str(c).strip().lower() for c in named}
+    reason = str(data.get('unsupported_reason') or '').strip().lower()
+
+    sent = data.get('allergies') if isinstance(data.get('allergies'), list) else []
+    known, unhandled = _allergies(text, None, True)
+    known |= {str(a) for a in sent if str(a) in ALLERGENS}
+    extra = data.get('unhandled_allergies') if isinstance(data.get('unhandled_allergies'), list) else []
+    unhandled |= {a.strip().lower() for a in extra if isinstance(a, str) and 0 < len(a.strip()) <= 40}
+
+    guessed = data.get('guessed') if isinstance(data.get('guessed'), list) else []
+    return RequestReading(
+        meals=meals, people=people, max_time_minutes=minutes, kind=kind,
+        label=_label(data.get('label')) if kind != 'normal' else None,
+        table_style=style if kind == 'table' and style in TABLE_STYLES else None,
+        dishes=_count(data.get('dishes'), MAX_DISHES) if kind == 'table' else None,
+        courses=[c for c in COURSE_ORDER if c in named] if kind == 'courses' else [],
+        host_included=data.get('host_included') is True,
+        people_asked=asked if asked and asked > MAX_PEOPLE else None,
+        unsupported_reason=reason if kind == 'unsupported' and reason in UNSUPPORTED_REASONS else None,
+        diets=_diets(data.get('diets'), people), allergies=known, unhandled_allergies=unhandled,
+        guessed={g for g in guessed if g in _GUESSABLE},
+        understood=data.get('understood') is not False,
+    )

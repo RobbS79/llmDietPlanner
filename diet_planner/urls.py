@@ -3,12 +3,15 @@ URL configuration for diet_planner app.
 """
 from django.urls import path
 from . import views
-from diet_planner import views_discover
+from diet_planner import views_discover, views_plan_v1
 
 app_name = 'diet_planner'
 
 urlpatterns = [
     path('goals/', views.DietaryGoalCreateView.as_view(), name='goal-create'),
+    path('plan/read/', views_plan_v1.PlanReadView.as_view(), name='plan-v1-read'),
+    path('plan/', views_plan_v1.PlanCreateView.as_view(), name='plan-v1-create'),
+    path('plan/<int:goal_id>/', views_plan_v1.PlanDetailView.as_view(), name='plan-v1-detail'),
     path('goals/list/', views.DietaryGoalListView.as_view(), name='goal-list'),
     path('goals/bulk-delete/', views.DietaryGoalBulkDeleteView.as_view(), name='goal-bulk-delete'),
     path('shops/', views.ShopsListView.as_view(), name='shops-list'),

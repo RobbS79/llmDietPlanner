@@ -184,6 +184,8 @@ REST_FRAMEWORK = {
         'compose': '60/hour',
         'discover_sheet': '120/hour',
         'signup': '5/day',
+        'plan_read': '30/hour',
+        'plan_create': '60/hour',
     },
 }
 
@@ -546,3 +548,11 @@ DISCOVER_LLM_TIMEOUT_SECONDS = 4
 TURNSTILE_SITE_KEY = config('TURNSTILE_SITE_KEY', default='')
 TURNSTILE_SECRET_KEY = config('TURNSTILE_SECRET_KEY', default='')
 FREE_SAVED_LISTS_PER_MONTH = 3
+
+# One sentence in, plan out (KAN-2325). Off until step 2 (the email that
+# unlocks plan 2) ships too; staff can preview while it is off.
+PLAN_V1_ENABLED = config('PLAN_V1_ENABLED', default=False, cast=bool)
+# Plans without an account: 1 per device (cookie), this many a day per IP
+# (mobile users share addresses), and a total a day for all guests.
+PLAN_V1_GUEST_PER_IP_DAY = config('PLAN_V1_GUEST_PER_IP_DAY', default=20, cast=int)
+PLAN_V1_GUEST_DAILY_CAP = config('PLAN_V1_GUEST_DAILY_CAP', default=300, cast=int)

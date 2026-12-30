@@ -42,3 +42,13 @@ class DiscoverSheetThrottle(_EveryoneThrottle):
 
 class SignupThrottle(_EveryoneThrottle):
     scope = 'signup'
+
+
+class PlanReadThrottle(_EveryoneThrottle):
+    """One Gemini call per reading (KAN-2325)."""
+    scope = 'plan_read'
+
+
+class PlanCreateThrottle(_EveryoneThrottle):
+    """Burst guard only; the daily guest limits live in services/plan_v1.py."""
+    scope = 'plan_create'
