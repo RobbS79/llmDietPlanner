@@ -23,6 +23,8 @@ import { ShoppingList } from '@/pages/ShoppingList';
 import { SavedLists } from '@/pages/SavedLists';
 import { Onboarding } from '@/pages/Onboarding';
 import { Settings } from '@/pages/Settings';
+import { OneSentencePlan } from '@/pages/OneSentencePlan';
+import { SavedSentencePlan } from '@/pages/SavedSentencePlan';
 import { ToastProvider } from '@/components/ui/Toast';
 import { ConsentBanner } from '@/components/ConsentBanner';
 import { isAccessTokenValid } from '@/lib/auth';
@@ -83,6 +85,9 @@ export default function App() {
           <Route path="/recepty" element={<RecipeIndexPage />} />
           <Route path="/recepty/:id/:slug" element={<PublicRecipePage />} />
           <Route path="/nakup" element={<ShoppingList />} />
+          {/* KAN-2325: not linked anywhere until PLAN_V1_ENABLED (the API answers 404 while off, except staff). */}
+          <Route path="/novy-plan" element={<OneSentencePlan />} />
+          <Route path="/novy-plan/:id" element={<SavedSentencePlan />} />
           <Route path="/seznamy" element={<ProtectedRoute><SavedLists /></ProtectedRoute>} />
           <Route path="/hledat" element={<Landing />} />
           <Route path="/" element={<HomeRoute />} />
